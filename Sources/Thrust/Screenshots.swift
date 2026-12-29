@@ -16,7 +16,7 @@ enum Screenshots {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         Task { @MainActor in
             func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
-            func shot(_ name: String) async {
+            @MainActor func shot(_ name: String) async {
                 if !window.occlusionState.contains(.visible) { print("MASQUÉE:", name) }
                 guard let image = try? await web.view.takeSnapshot(configuration: nil) else { return }
                 write(image, out.appendingPathComponent("\(name).png"))

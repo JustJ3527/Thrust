@@ -78,6 +78,12 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             call("window.thrust.toast(text)", ["text": AppControl.quit(group, force: body["force"] as? Bool ?? false)])
             model.refreshNow()
         case "quitApp": NSApp.terminate(nil)
+        case "fan":
+            if body["mode"] as? String == "manual", let rpm = (body["rpm"] as? NSNumber)?.doubleValue, rpm.isFinite {
+                model.fan.setManual(rpm)
+            } else {
+                model.fan.setAuto()
+            }
         case "scan": model.scanStorage(); push()
         case "stopScan": model.stopScan()
         case "reveal":
@@ -161,6 +167,7 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             "day": json(model.history.points),
             "report": model.report.map { json($0) } ?? NSNull(),
             "scanning": model.scanning ?? NSNull(),
+            "fanControl": model.fan.summary,
             "rules": Dictionary(uniqueKeysWithValues: AlertKind.allCases.map { kind in
                 (kind.rawValue, [
                     "enabled": model.rule(kind).enabled, "threshold": model.rule(kind).threshold,

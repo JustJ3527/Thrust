@@ -8,6 +8,7 @@ let package = Package(
         .target(name: "ThrustCore"),
         .executableTarget(name: "Thrust", dependencies: ["ThrustCore"]),
         .executableTarget(name: "thrust-probe", dependencies: ["ThrustCore"]),
+        .executableTarget(name: "thrust-fan", dependencies: ["ThrustCore"]),
         .testTarget(name: "ThrustCoreTests", dependencies: ["ThrustCore"]),
     ],
     swiftLanguageModes: [.v5]

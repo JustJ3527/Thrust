@@ -17,6 +17,11 @@ final class AppModel: ObservableObject {
     private(set) var recent: [(cpu: Double, memory: Double, net: Double, gpu: Double, heat: Double?, power: Double?)] = []
     private(set) var history = History()
 
+    lazy var fan = FanService(folder: folder) { [weak self] in
+        self?.objectWillChange.send()
+        self?.onTick?()
+    }
+
     var onTick: (() -> Void)?
     var onPanelChange: (() -> Void)?
     var onAlert: ((Alert) -> Void)?

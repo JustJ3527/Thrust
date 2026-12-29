@@ -162,7 +162,7 @@ function updatePanel() {
     const t = sensors(), fan = t.fans[0];
     live('heatNum', `<div class="num" style="font-size:52px">${t.cpu == null ? '–' : num(t.cpu)}<small>°C au processeur</small></div><div class="s" style="margin-top:4px">${['Température normale.', 'Le Mac est tiède, sans ralentissement.', 'macOS ralentit le Mac pour le refroidir.', 'Chaleur critique.'][t.thermalState]} Point le plus chaud : ${deg(t.cpuHottest)}.</div>`);
     live('heatSpark', spark(state.recent.heat, 105));
-    live('fan', fan ? `<div class="row sp"><div><div class="k">Ventilateur</div><div class="h" style="margin-top:4px">${fan.rpm < 1 ? 'À l’arrêt' : num(fan.rpm) + ' tr/min'}</div></div><div class="s" style="text-align:right">de ${num(fan.min)}<br>à ${num(fan.max)} tr/min</div></div>` : '<div class="k">Ventilateur</div><div class="s" style="margin-top:4px">Ce Mac n’en a pas.</div>');
+    updateFan(fan);
     const line = (name, value) => `<div class="row sp" style="padding:3px 0"><span class="s">${name}</span><span>${value}</span></div>`;
     live('power', `<div class="num" style="font-size:40px;margin-bottom:6px">${t.systemPower == null ? '–' : num(t.systemPower)}<small>W pour tout le Mac</small></div>` + line('Graphiques', watt(t.gpuPower)) + line('Fourni par le secteur', watt(t.adapterPower)) + (t.batteryPower == null ? '' : line(t.batteryPower < -.05 ? 'Tiré de la batterie' : 'Vers la batterie', watt(t.batteryPower))));
     live('powerSpark', spark(state.recent.power, 0, '#8a6f4d'));
@@ -172,6 +172,25 @@ function updatePanel() {
     live('day', spark(state.day.filter(p => p.battery != null).map(p => p.battery), 100, '#8a6f4d'));
     live('net', `<div class="row sp" style="margin-bottom:10px"><span>↓ ${rate(s.network.inPerSecond)}</span><span>↑ ${rate(s.network.outPerSecond)}</span></div>${spark(state.recent.net, 0)}<div class="s" style="margin-top:12px">Disque : lecture ${rate(s.disk.readPerSecond)}, écriture ${rate(s.disk.writePerSecond)}</div>`);
   }
+}
+
+// La carte reste en place : seules les valeurs changent, pour ne pas interrompre un réglage.
+function updateFan(fan) {
+  if (!fan) { live('fan', '<div class="k">Ventilateur</div><div class="s" style="margin-top:4px">Ce Mac n’en a pas.</div>'); return; }
+  live('fan', `<div class="row sp"><div><div class="k">Ventilateur</div><div class="h" id="fanRpm" style="margin-top:4px"></div></div><div class="seg" id="fanMode"><button data-fan="auto">Auto</button><button data-fan="manual">Manuel</button></div></div><div id="fanManual" hidden><input type="range" id="fanRange" aria-label="Vitesse du ventilateur" style="width:100%;margin-top:10px" min="${Math.ceil(fan.min)}" max="${Math.floor(fan.max)}" step="1"><div class="row sp s"><span>${num(fan.min)}</span><b id="fanTarget"></b><span>${num(fan.max)} tr/min</span></div></div><div class="s" id="fanNote" style="margin-top:8px"></div>`);
+  const c = state.fanControl, manual = c.state === 'manual' || c.state === 'starting';
+  $('#fanRpm').textContent = fan.rpm < 1 ? 'À l’arrêt' : num(fan.rpm) + ' tr/min';
+  choose($('#fanMode'), 'fan', manual ? 'manual' : 'auto');
+  $('#fanManual').hidden = !manual;
+  const range = $('#fanRange');
+  if (manual && document.activeElement !== range) { range.value = c.target; progress(range); $('#fanTarget').textContent = num(c.target) + ' demandés'; }
+  $('#fanNote').textContent = c.state === 'starting' ? 'macOS demande votre mot de passe, puis cède la main en quelques secondes…'
+    : c.message || (manual ? 'Retour en automatique quand vous quittez Thrust, ou au-delà de 95 °C.' : 'macOS règle la vitesse. Le mode manuel demande votre mot de passe.');
+}
+// Vitesse proposée en passant en manuel : jamais moins que la vitesse actuelle.
+function setFan(mode, rpm) {
+  const fan = sensors().fans[0];
+  send({type: 'fan', mode, rpm: rpm ?? Math.round(Math.max(fan.rpm, fan.min + (fan.max - fan.min) / 4))});
 }
 
 /* ---------- feuilles : processus et réglages ---------- */
@@ -242,7 +261,7 @@ function labels() {
   const list = [], add = (html, pos, id) => list.push({html: typeof html === 'function' ? html : () => html, pos, id});
   if (view === 'systeme') {
     add(() => `<b>${esc(state.snapshot.chip.replace('Apple ', 'Puce '))}</b><div class="s">${num(cpu())} %</div>`, () => world.home('systeme', -1.75));
-    add(() => `<span class="h">Mémoire</span><div class="s">${num(gib(memUsed()), 1)} / ${num(gib(state.snapshot.memory.total))} Go</div>`, () => world.home('memoire', -2.15));
+    add(() => `<span class="h">Mémoire</span><div class="s">${num(gib(memUsed()), 1)} / ${num(gib(state.snapshot.memory.total))} Go</div>`, () => world.home('memoire', -2.75));
     add(() => `<span class="h">Stockage</span><div class="s">${disk(state.snapshot.disk.free)} libres</div>`, () => world.home('stockage', -1.95));
     add(() => `<span class="h">Énergie</span><div class="s">${state.snapshot.battery ? state.snapshot.battery.percent + ' %' : 'secteur'}</div>`, () => world.home('energie', -1.5));
     add(() => `<span class="h">Thermique</span><div class="s">${deg(sensors().cpu)} · ${watt(sensors().systemPower)}</div>`, () => world.home('thermique', -1.6));
@@ -305,6 +324,7 @@ stage.addEventListener('click', e => {
   else if (d.sort) { sort = d.sort; updateSheet(); }
   else if (d.quit) confirmQuit(d.quit, false);
   else if (d.force) confirmQuit(d.force, true);
+  else if (d.fan) { if ((d.fan === 'manual') !== (state.fanControl.state !== 'auto')) setFan(d.fan); }
   else if (d.do === 'cancel') $('#confirm').remove();
   else if (d.do === 'confirm') { const c = $('#confirm'); send({type: 'quit', id: c.dataset.id, force: !!c.dataset.force}); c.remove(); }
   else if (d.do === 'scan' || d.do === 'stopScan' || d.do === 'quitApp') send({type: d.do});
@@ -317,11 +337,13 @@ stage.addEventListener('click', e => {
 stage.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'search') { query = t.value; updateSheet(); }
+  else if (t.id === 'fanRange') { progress(t); $('#fanTarget').textContent = num(+t.value) + ' demandés'; }
   else if (t.dataset.threshold) { progress(t); const r = RULES.find(r => r[0] === t.dataset.threshold); $('#t-' + r[0]).textContent = 'Prévenir : ' + r[2](+t.value); }
 });
 stage.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
-  if (d.pref) send({type: 'setting', key: d.pref, value: t.checked});
+  if (t.id === 'fanRange') { setFan('manual', +t.value); t.blur(); }
+  else if (d.pref) send({type: 'setting', key: d.pref, value: t.checked});
   else if (d.rule || d.threshold) {
     const kind = d.rule || d.threshold, rule = state.rules[kind];
     if (d.rule) rule.enabled = t.checked; else { rule.threshold = +t.value; t.blur(); }

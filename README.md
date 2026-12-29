@@ -69,6 +69,12 @@ defaults delete fr.thrust.app
 
 Ouvrir Thrust affiche la fenêtre. La fermer (croix rouge ou `⌘W`) retire l'icône du Dock ; Thrust reste dans la barre des menus. `⌘Q` ou « Quitter Thrust » l'arrête complètement.
 
+### Ventilateurs
+
+Dans **Thermique**, passez de **Auto** à **Manuel**. macOS demande votre mot de passe administrateur, une fois par lancement de Thrust : un assistant (`thrust-fan`) démarre alors avec ces droits. Rien n'est installé dans le système.
+
+La vitesse reste entre le minimum et le maximum du ventilateur. Il revient en automatique quand vous choisissez « Auto », quand Thrust se ferme ou plante, ou si le processeur atteint 95 °C. Une vitesse basse refroidit moins que le mode automatique sous forte charge.
+
 Dans la fenêtre : cliquer une planète, glisser pour tourner, pincer pour zoomer, flèches pour changer de monde, Échap pour revenir.
 
 ## Vie privée
@@ -82,7 +88,7 @@ L'analyse du disque lit seulement la taille des fichiers. Thrust ne supprime rie
 - macOS ne donne qu'une mesure globale du GPU, ni par cœur ni par app.
 - Températures, ventilateurs et puissance viennent de capteurs qu'Apple ne documente pas : les valeurs sont indicatives et peuvent disparaître avec une mise à jour de macOS. Les capteurs ont été vérifiés sur M4 ; sur une autre puce, Thrust prend ceux de la même famille.
 - La puissance du processeur seul n'est pas affichée : macOS ne la donne pas sans droits administrateur.
-- Thrust ne pilote pas les ventilateurs, il les lit seulement.
+- Le réglage manuel des ventilateurs (voir ci-dessous) utilise une séquence non documentée : une mise à jour de macOS peut le casser.
 - La mémoire des processus système vient de `ps` : elle compte un peu différemment de celle de vos apps.
 
 ## Développer
@@ -96,6 +102,7 @@ swift run thrust-probe     # mesures dans le terminal
 |---|---|
 | `Sources/ThrustCore` | mesures, processus, analyse du disque, alertes |
 | `Sources/Thrust` | barre des menus, panneau, fenêtre |
+| `Sources/thrust-fan` | assistant administrateur du réglage des ventilateurs |
 | `web` | scène 3D et interface de la fenêtre |
 | `design` | charte graphique et maquettes |
 

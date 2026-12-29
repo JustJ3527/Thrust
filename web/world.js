@@ -148,7 +148,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
   const city = new T.Group(); world.stockage.add(city); city.position.y = -.9;
   put(city, new RoundedBoxGeometry(7, .18, 3.9, 3, .07), std('#b08a62', {metalness: .85, roughness: .34}), 0, -.18, 0);
   const brickGeo = new RoundedBoxGeometry(.22, .22, .22, 1, .035), CAP = 640;
-  let towers = [], cleanK = 0;
+  let towers = [], cleanK = 0, down = null;
   const spots = n => {
     const back = Math.ceil(n / 2), front = n - back;
     const row = (c, z) => Array.from({length: c}, (_, i) => [(i - (c - 1) / 2) * 1.7, z]);
@@ -253,7 +253,25 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     if (p) { const d = p.r * 9 + 3.4; return {t: p.group.position, pos: V(0, d * .68, d), off: 165, y: 0}; }
     return VIEW[view] || VIEW.systeme;
   }
+  // Après quelques secondes sans manipulation, la vue revient à sa position de départ.
+  const REST = 5;
+  let released = 0, comeback = null;
+  const hold = () => { released = time; comeback = null; };
+  function settle(dt) {
+    if (down || time - released < REST) return;
+    if (!comeback) {
+      // Au plus court, même après plusieurs tours.
+      yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      if (Math.abs(yaw) < .002 && Math.abs(pitch) < .002 && Math.abs(zoom - 1) < .002) return;
+      comeback = {yaw, pitch, zoom, p: 0};
+    }
+    comeback.p = calm ? 1 : Math.min(1, comeback.p + dt / 1.8);
+    const left = 1 - ease(comeback.p);
+    yaw = comeback.yaw * left; pitch = comeback.pitch * left; zoom = 1 + (comeback.zoom - 1) * left;
+    if (comeback.p >= 1) comeback = null;
+  }
   function go(next, app = null) {
+    comeback = null;
     view = next; focusApp = app; highlight = {mem: -1, disk: null}; clean = false; yaw = pitch = 0; zoom = 1; arrived = time;
     if (data) syncPlanets(data.apps);
     flight = calm ? null : {from: {t: cur.t.clone(), pos: cur.pos.clone(), off: cur.off, y: cur.y}, p: 0};
@@ -262,6 +280,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
 
   function step(dt) {
     time += dt;
+    settle(dt);
     if (view !== 'app' && !calm) orbit += dt;
     const near = k => Math.min(1, dt * k);
     for (const p of planets.values()) {
@@ -424,7 +443,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
   }
 
   // Souris : tourner, zoomer, choisir
-  const ray = new T.Raycaster(); let down = null;
+  const ray = new T.Raycaster(); down = null;
   const hit = e => {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
@@ -433,16 +452,18 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
       if (ok) return h.object.userData.go;
     }
   };
-  canvas.addEventListener('pointerdown', e => { down = {x: e.clientX, y: e.clientY, yaw, pitch, moved: false}; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { hold(); down = {x: e.clientX, y: e.clientY, yaw, pitch, moved: false}; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (down) {
+      hold();
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       if (Math.hypot(dx, dy) > 5) { down.moved = true; canvas.classList.add('drag'); }
       if (down.moved) { yaw = down.yaw - dx * .006; pitch = clamp(down.pitch - dy * .004, -.7, .6); }
     } else { const h = hit(e); canvas.classList.toggle('point', !!h && h !== view); }
   });
-  canvas.addEventListener('pointerup', e => { canvas.classList.remove('drag'); if (down && !down.moved) { const h = hit(e); if (h && h !== view) onPick(h); } down = null; });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012)), .55, 1.6); }, {passive: false});
+  canvas.addEventListener('pointercancel', () => { canvas.classList.remove('drag'); hold(); down = null; });
+  canvas.addEventListener('pointerup', e => { hold(); canvas.classList.remove('drag'); if (down && !down.moved) { const h = hit(e); if (h && h !== view) onPick(h); } down = null; });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); hold(); zoom = clamp(zoom * Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012)), .55, 1.6); }, {passive: false});
 
   return {
     go, setTheme, setLabels,

@@ -49,6 +49,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         }
     }
 
+    /// En quittant, les ventilateurs retournent à macOS. L'assistant le fait aussi
+    /// de lui-même si l'app disparaît sans prévenir.
+    func applicationWillTerminate(_ notification: Notification) {
+        model.fan.shutdown()
+    }
+
     /// Ouvrir l'app une seconde fois (Finder, Spotlight) affiche la fenêtre.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openWindow()

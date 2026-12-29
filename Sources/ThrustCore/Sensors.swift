@@ -44,6 +44,8 @@ final class SensorReader {
             : all.filter { $0.hasPrefix("Tg") }
     }
 
+    func cpuTemperature() -> Double? { Self.average(temperatures(cpuKeys)) }
+
     func sample(elapsed: TimeInterval?) -> SensorStats {
         let cpu = temperatures(cpuKeys), gpu = temperatures(gpuKeys)
         let count = Int(smc?.value("FNum") ?? 0)
@@ -83,7 +85,7 @@ final class SensorReader {
     }
 }
 
-/// Le contrôleur système d'Apple (SMC), en lecture seule.
+/// Le contrôleur système d'Apple (SMC). Seul le réglage des ventilateurs y écrit.
 final class SMC {
     private struct KeyData {
         struct Version { var major: UInt8 = 0, minor: UInt8 = 0, build: UInt8 = 0, reserved: UInt8 = 0; var release: UInt16 = 0 }
@@ -145,6 +147,24 @@ final class SMC {
         }
         if type.hasPrefix("ui") { return Double(bytes.reduce(0) { $0 << 8 | Int($1) }) }
         return nil
+    }
+
+    /// Écrit un nombre dans une clé existante. Sans droits administrateur, macOS refuse.
+    func write(_ key: String, _ value: Double) -> Bool {
+        guard self.value(key) != nil, let info = infos[Self.code(key)] else { return false }
+        var request = KeyData()
+        request.key = Self.code(key)
+        request.info.size = info.size
+        request.command = 6
+        let type = Self.name(info.type)
+        withUnsafeMutableBytes(of: &request.bytes) { buffer in
+            if type == "flt " {
+                buffer.storeBytes(of: Float32(value), as: Float32.self)
+            } else {
+                for i in 0..<Int(info.size) { buffer[i] = UInt8((Int(value) >> (8 * (Int(info.size) - 1 - i))) & 255) }
+            }
+        }
+        return call(&request) != nil
     }
 
     /// Toutes les clés disponibles (quelques milliers) : à n'appeler qu'une fois.

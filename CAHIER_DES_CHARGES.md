@@ -27,6 +27,7 @@ MacBook Pro M4 (10 cœurs CPU, 10 cœurs GPU, 16 Go), macOS 27.3, écran 3440×1
 ## Actions
 - Quitter un processus, ou forcer à quitter, toujours avec confirmation.
 - Les processus système sont protégés.
+- Régler le ventilateur à la main, avec retour en automatique à la fermeture de l'app.
 
 ## Alertes
 Notifications locales, seuils réglables : disque presque plein, mémoire saturée, processeur saturé durablement.

@@ -107,6 +107,14 @@ struct PopoverView: View {
                     }
                     .font(.body(11)).opacity(0.65)
                 }
+                if case .manual(let rpm) = model.fan.state {
+                    HStack {
+                        Text("Ventilateur réglé à la main : \(Int(rpm)) tr/min")
+                        Spacer()
+                        Button("Auto") { model.fan.setAuto() }.buttonStyle(.plain).font(.body(11, bold: true))
+                    }
+                    .font(.body(11))
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             }
