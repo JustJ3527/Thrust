@@ -22,7 +22,7 @@ MacBook Pro M4 (10 cœurs CPU, 10 cœurs GPU, 16 Go), macOS 27.3, écran 3440×1
 | Processus | classement par CPU et mémoire | V1 |
 | Réseau, batterie | débit, santé et cycles | V1 |
 | Températures, ventilateurs, watts | pas d'accès officiel, faisabilité à tester | V2 |
-| Analyse du stockage | dossiers les plus volumineux | V2 |
+| Analyse du stockage | répartition par catégorie, dossiers les plus volumineux | V1 |
 
 ## Actions
 - Quitter un processus, ou forcer à quitter, toujours avec confirmation.
@@ -33,7 +33,7 @@ Notifications locales, seuils réglables : disque presque plein, mémoire satur�
 
 ## Exigences
 - 100 % local : aucune connexion réseau, aucun compte, aucune télémétrie.
-- Légère : objectif de moins de 1 % de CPU et 100 Mo de mémoire en veille.
+- Légère en veille (barre des menus et panneau de bureau) : moins de 1 % de CPU et 100 Mo de mémoire. La fenêtre 3D peut consommer davantage quand elle est visible, et se fige quand elle est cachée.
 - Sans mot de passe administrateur en V1.
 - Swift et SwiftUI, distribution hors App Store.
 
@@ -42,7 +42,7 @@ Notifications locales, seuils réglables : disque presque plein, mémoire satur�
 - Certaines informations sur les processus système peuvent être inaccessibles sans droits administrateur.
 
 ## Design
-À définir à partir des sources d'inspiration.
+Direction « Orbites » : voir la [charte graphique](design/CHARTE_GRAPHIQUE.md).
 
 ## Dépôt
 GitHub privé pour commencer, probablement public ensuite : aucune donnée personnelle dans le dépôt.

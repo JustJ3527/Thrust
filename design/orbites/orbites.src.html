@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thrust : Orbites</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..500&family=DM+Sans:opsz,wght@9..40,300..600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:"DM Sans",sans-serif}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible{outline:2px solid #c4532d;outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;align-items:center;font-size:12px}
+.tools button{padding:5px 10px;border-radius:30px;border:1px solid var(--border,#8884)}
+.tools button[aria-pressed=true]{background:#c4532d;border-color:#c4532d;color:#fff}
+.tools .gap{flex:1}
+.frame{position:relative;width:100%;aspect-ratio:1280/800;overflow:hidden;border-radius:14px}
+#stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;overflow:hidden;color:var(--ink);background:var(--bg);font-size:14px;transition:color .3s}
+#stage{--ink:#2b1f18;--mut:#2b1f1899;--line:#5b3a2420;--glass:linear-gradient(150deg,#ffffff9c,#ffffff42);--chip:#ffffff80;--shine:#fff;--shadow:#6b3a1c22;--acc:#c4532d;--on:#fff6ee;
+ --bg:radial-gradient(700px 520px at 36% 42%,#fff7ea,transparent 72%),radial-gradient(760px 560px at 102% 104%,#e2875a,transparent 66%),radial-gradient(600px 500px at 0 104%,#d9b98f,transparent 70%),radial-gradient(520px 420px at 100% -4%,#f2c9a8,transparent),#e9dfd1}
+#stage.dark{--ink:#f5e9dc;--mut:#f5e9dc8f;--line:#ffe4cc1c;--glass:linear-gradient(150deg,#ffe9d614,#ffe9d605);--chip:#ffe4cc12;--shine:#ffe9d61f;--shadow:#0008;--acc:#ef7a4c;--on:#230e05;
+ --bg:radial-gradient(620px 520px at 36% 44%,#4a2618,transparent 72%),radial-gradient(760px 560px at 102% 106%,#8a3519,transparent 64%),radial-gradient(600px 460px at 0 108%,#3a2a18,transparent 70%),radial-gradient(520px 420px at 100% -6%,#2b1a2e,transparent),#120c0a}
+#stage *{margin:0;white-space:nowrap}
+.abs{position:absolute}
+.grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:.5;z-index:9;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
+.stars{position:absolute;inset:0;opacity:0;pointer-events:none;background-image:radial-gradient(1px 1px at 20px 30px,#ffe9d6,transparent),radial-gradient(1px 1px at 140px 90px,#ffe9d699,transparent),radial-gradient(1.5px 1.5px at 90px 160px,#ffc9a0,transparent);background-size:197px 211px}
+.dark .stars{opacity:.45}
+.g{position:absolute;background:var(--glass);border:1px solid var(--line);border-radius:28px;backdrop-filter:blur(28px) saturate(140%);-webkit-backdrop-filter:blur(28px) saturate(140%);box-shadow:inset 0 1px 0 var(--shine),0 30px 70px var(--shadow);padding:22px 24px}
+h1,.num,.h{font-family:Fraunces,serif;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.num{line-height:1}.num small{font-family:"DM Sans";font-size:max(13px,.34em);color:var(--mut);margin-left:4px;letter-spacing:0}
+h1{font-size:44px;line-height:1.08}
+.h{font-size:24px}
+.k{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--mut)}
+.s{font-size:13px;color:var(--mut)}
+.row{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}
+.btn{padding:9px 17px!important;border-radius:30px;background:var(--acc)!important;color:var(--on);font-size:13px;font-weight:600}
+.btn.q{background:var(--chip)!important;color:var(--ink);border:1px solid var(--line)!important}
+.track{height:7px;border-radius:5px;background:var(--line);overflow:hidden}.track i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#8a6f4d,var(--acc))}
+.nav{position:absolute;left:390px;top:22px;display:flex;gap:2px;padding:4px;border-radius:40px;background:var(--chip);border:1px solid var(--line);z-index:5}
+.nav button{padding:8px 15px;border-radius:30px;font-size:13px}
+.nav button[aria-pressed=true]{background:var(--ink);color:var(--bgc,#f6eee3)}
+.dark .nav button[aria-pressed=true]{color:#1b100b}
+.ic{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff6ee;box-shadow:inset -5px -6px 10px #0004,inset 3px 4px 8px #fff6}
+.tr{display:grid;grid-template-columns:30px 1fr 90px 90px 90px;gap:16px;align-items:center;padding:0 14px;height:52px;border-radius:16px;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+button.tr:hover{background:var(--chip)}.tr[aria-pressed=true]{background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.tr span{text-align:right}
+.view{position:absolute;inset:0}
+.gl{position:absolute;left:20px;top:80px;width:840px;height:600px}
+.lab{position:absolute;width:150px;text-align:center;font-size:13px;line-height:1.3;pointer-events:none;text-shadow:0 0 8px var(--halo)}
+#stage{--halo:#f3e9dc}#stage.dark{--halo:#1c110d}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px}
+.sw{width:44px;height:26px;border-radius:20px;background:var(--line);position:relative;flex:none}.sw::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;left:3px;top:3px;background:#fff;box-shadow:0 1px 4px #0004;transition:left .2s}
+.sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]::after{left:21px}
+.menubar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;justify-content:flex-end;align-items:center;gap:20px;padding:0 18px;background:var(--chip);backdrop-filter:blur(20px);font-size:13px}
+.modal{position:absolute;inset:0;background:#1b0f0a55;backdrop-filter:blur(8px);z-index:8;display:grid;place-items:center}
+.modal .g{position:static;width:420px;text-align:center;background:var(--halo)}
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);padding:12px 22px;border-radius:30px;background:var(--ink);color:var(--halo);z-index:8;font-size:13px}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="tools" id="tools"></div>
+<div class="frame"><div id="stage"></div></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as T from 'three';
+const STILLS={};/*STILLS*/
+const $=s=>document.querySelector(s);
+const stage=$('#stage');
+const VIEWS=[['orbite','Orbite'],['processus','Processus'],['puce','Puce M4'],['memoire','Mémoire'],['stockage','Stockage'],['energie','Énergie'],['alertes','Alertes'],['bureau','Bureau']];
+const APPS=[
+ {n:'Xcode',c:'#c4532d',cpu:18,mem:3.1,up:'2 h 14',pos:[-2.05,.25],r:.55},
+ {n:'Navigateur',c:'#d8a066',cpu:9,mem:2.4,up:'5 h 02',pos:[2.05,.72],r:.45},
+ {n:'Simulateur',c:'#9b7a55',cpu:4,mem:1.6,up:'1 h 48',pos:[1.7,-1.05],r:.36},
+ {n:'Messagerie',c:'#e8d3b4',cpu:2,mem:.8,up:'5 h 02',pos:[-1.55,-1.4],r:.25},
+ {n:'Musique',c:'#b8432a',cpu:1,mem:.4,up:'3 h 30',pos:[.2,1.85],r:.18},
+ {n:'WindowServer',c:'#6d5646',cpu:1,mem:.3,up:'3 j',pos:[.25,-1.85],r:.15,locked:true}];
+const gone=new Set();
+let view='orbite',dark=false,sel=0,sort='mem';
+const live=()=>APPS.map((a,i)=>({...a,i})).filter(a=>!gone.has(a.i));
+const fr=n=>String(n).replace('.',',');
+const icon=(a,s=30)=>`<div class="ic" style="width:${s}px;height:${s}px;background:${a.c}">${a.n[0]}</div>`;
+const track=v=>`<div class="track"><i style="width:${v}%"></i></div>`;
+const spark=(w,h,seed,col='var(--acc)')=>{const p=[];for(let i=0;i<48;i++){let v=.45+Math.sin(seed*7+i*1.7)*.09+Math.sin(seed+i*.42)*.2+Math.sin(i*.93+seed*3)*.08;p.push([i*w/47,h-Math.max(.06,Math.min(.94,v))*h])}
+ const d='M'+p.map(a=>a.map(n=>n.toFixed(1)).join(' ')).join('L'),id=`s${seed}-${w}-${h}`;
+ return `<svg width="${w}" height="${h}" style="display:block;overflow:visible"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:${col};stop-opacity:.35"/><stop offset="1" style="stop-color:${col};stop-opacity:0"/></linearGradient></defs><path d="${d}L${w} ${h}L0 ${h}Z" fill="url(#${id})"/><path d="${d}" fill="none" style="stroke:${col}" stroke-width="1.8"/></svg>`};
+const ring=(v,s,t,sub)=>{const r=s/2-6,c=2*Math.PI*r;return `<div style="text-align:center"><svg width="${s}" height="${s}"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" style="stroke:var(--line)" stroke-width="8"/><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" style="stroke:var(--acc)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 ${s/2} ${s/2})"/><text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" style="fill:var(--ink);font:300 ${s*.23}px Fraunces">${t}</text></svg><div class="s">${sub}</div></div>`};
+const at=(x,y,w,h,e='')=>`style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${e}"`;
+const card=(x,y,w,h,label,val,unit,foot,extra='')=>`<div class="g" ${at(x,y,w,h)}><div class="k">${label}</div><div class="num" style="font-size:48px;margin:12px 0 4px">${val}<small>${unit}</small></div><div class="s">${foot}</div>${extra}</div>`;
+const gl=k=>`<img class="gl" id="still-${k}" alt=""><canvas class="gl" id="gl-${k}" width="840" height="600"></canvas>`;
+const title=(a,b)=>`<h1 class="abs" style="left:44px;top:92px;pointer-events:none">${a}</h1><div class="abs s" style="left:46px;top:150px">${b}</div>`;
+
+const CORES=[72,58,46,39,28,22,31,18,14,12];
+const MEM=[['Apps','7,1 Go',7.1,'#c4532d'],['Résidente','2,7 Go',2.7,'#d8a066'],['Compressée','1,4 Go',1.4,'#8a6f4d'],['Disponible','4,8 Go',4.8,'#e8d8c0']];
+const DISK=[['Développement','128 Go',128,'#c4532d'],['Photos','96 Go',96,'#d8a066'],['Applications','74 Go',74,'#9b7a55'],['Documents','52 Go',52,'#b8432a'],['Système','42 Go',42,'#6d5646'],['Autres','34 Go',34,'#c2a98a'],['Libre','34 Go',34,'#f1e4d0']];
+const legend=(list)=>list.map(m=>`<div class="row sp" style="height:38px;border-bottom:1px solid var(--line)"><span><i class="dot" style="background:${m[3]}"></i>${m[0]}</span><span class="s">${m[1]}</span></div>`).join('');
+
+const html={
+orbite(){const a=live().find(p=>p.i===sel)||live()[0];return `${gl('orbite')}<div id="labels"></div>${title('Votre Mac,<br>en orbite.','')}
+ <div class="abs s" style="left:46px;top:196px;line-height:1.6">Plus une sphère est grosse,<br>plus l’app prend de mémoire.</div>
+ <div class="g" ${at(882,88,362,448)}><div class="row sp"><div class="num" style="font-size:30px">${a.n}</div>${icon(a,40)}</div><div class="s" style="margin-top:6px">Ouverte depuis ${a.up}</div>
+  <div class="row" style="gap:40px;margin:24px 0 18px"><div><div class="num" style="font-size:56px">${fr(a.mem)}<small>Go</small></div><div class="s">mémoire</div></div><div><div class="num" style="font-size:56px">${a.cpu}<small>%</small></div><div class="s">processeur</div></div></div>
+  ${spark(312,96,a.i+2)}<div class="row sp s" style="margin-top:8px"><span>il y a 1 min</span><span>maintenant</span></div>
+  <div class="row" style="margin-top:28px;gap:8px">${a.locked?'<div class="s">🔒 Processus système protégé</div>':`<button class="btn" data-quit="${a.i}">Quitter</button><button class="btn q" data-force="${a.i}">Forcer à quitter</button>`}</div></div>
+ ${card(882,552,173,128,'Batterie','86','%','sur secteur')}${card(1071,552,173,128,'Réseau','4,8','Mo/s','↑ 0,3 Mo/s')}
+ ${[['Processeur','34','%',34,'puce'],['Mémoire','11,2','Go',70,'memoire'],['Graphiques','18','%',18,'puce'],['Stockage','34','Go libres',92,'stockage']].map((m,i)=>`<button class="g" data-view="${m[4]}" ${at(36+i*306,696,290,88,'padding:14px 22px;text-align:left')}><div class="row sp"><span class="k">${m[0]}</span><span class="num" style="font-size:30px">${m[1]}<small>${m[2]}</small></span></div><div style="margin-top:10px">${track(m[3])}</div></button>`).join('')}`},
+
+processus(){const l=live().sort((a,b)=>b[sort]-a[sort]),a=l.find(p=>p.i===sel)||l[0];return `${title('Processus',`${l.length} apps actives · triées par ${sort==='mem'?'mémoire':'processeur'}`)}
+ <div class="g" ${at(36,196,820,572,'padding:16px 14px')}><div class="row sp" style="padding:0 10px 12px"><div class="s" style="padding:9px 18px;border-radius:30px;background:var(--chip);width:280px">⌕ Rechercher une app</div><div class="row" style="gap:6px"><button class="btn ${sort==='mem'?'':'q'}" data-sort="mem">Mémoire</button><button class="btn ${sort==='cpu'?'':'q'}" data-sort="cpu">Processeur</button></div></div>
+  <div class="tr k" style="height:34px"><span></span><div>Application</div><span>Processeur</span><span>Mémoire</span><span>Durée</span></div>
+  ${l.map(p=>`<button class="tr" data-sel="${p.i}" aria-pressed="${p.i===a.i}">${icon(p)}<div>${p.n}${p.locked?' <span class="s">🔒</span>':''}</div><span>${p.cpu} %</span><span>${fr(p.mem)} Go</span><span class="s">${p.up}</span></button>`).join('')}</div>
+ <div class="g" ${at(880,196,364,572)}><div class="row">${icon(a,52)}<div><div class="h">${a.n}</div><div class="s">Ouverte depuis ${a.up}</div></div></div>
+  <div class="k" style="margin:28px 0 10px">Processeur · 60 s</div>${spark(314,84,a.i+9)}<div class="k" style="margin:26px 0 10px">Mémoire · 60 s</div>${spark(314,84,a.i+4,'#8a6f4d')}
+  <div style="margin-top:26px">${[['Processus liés',a.i?'6':'14'],['Fils d’exécution',String(Math.round(a.mem*41))],['Énergie',a.cpu>8?'Élevée':'Faible']].map(r=>`<div class="row sp" style="height:34px;border-bottom:1px solid var(--line)"><span class="s">${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>
+  <div class="row" style="margin-top:24px;gap:8px">${a.locked?'<div class="s">🔒 Protégé par macOS</div>':`<button class="btn" data-quit="${a.i}">Quitter</button><button class="btn q" data-force="${a.i}">Forcer à quitter</button>`}</div></div>`},
+
+puce(){return `${gl('puce')}${title('La puce M4','Chaque sphère est un cœur. Sa couleur s’échauffe avec la charge.')}
+ <div class="abs k" style="left:160px;top:250px">4 cœurs performance</div><div class="abs k" style="left:160px;top:452px">6 cœurs efficacité</div>
+ ${CORES.map((v,i)=>{const x=i<4?235+i*135:185+(i-4)*108,y=i<4?385:575;return `<div class="lab" style="left:${x-75}px;top:${y}px"><span class="h">${v}</span> <span class="s">%</span></div>`}).join('')}
+ <div class="g" ${at(882,88,362,330)}><div class="k">Processeur</div><div class="num" style="font-size:72px;margin:12px 0">34<small>%</small></div>${spark(312,110,3)}<div class="row sp s" style="margin-top:14px"><span>Système 9 %</span><span>Apps 25 %</span><span>Libre 66 %</span></div></div>
+ <div class="g" ${at(882,434,362,334)}><div class="k">Graphiques · 10 cœurs</div><div class="num" style="font-size:72px;margin:12px 0">18<small>%</small></div>${spark(312,110,12,'#8a6f4d')}<div class="row sp s" style="margin-top:18px"><span>Mémoire GPU</span><span>1,2 Go partagés</span></div></div>
+ <div class="g" ${at(36,690,820,78,'padding:16px 26px')}><div class="row sp"><span>Xcode sollicite le plus la puce</span><button class="btn q" data-view="processus">Voir les processus</button></div></div>`},
+
+memoire(){return `${gl('memoire')}${title('Mémoire','16 Go unifiés, partagés entre processeur et graphiques.')}
+ <div class="abs" style="left:290px;width:300px;top:350px;text-align:center;pointer-events:none"><div class="num" style="font-size:66px">11,2</div><div class="s">Go utilisés sur 16</div></div>
+ <div class="g" ${at(882,88,362,250)}><div class="k" style="margin-bottom:8px">Répartition</div>${legend(MEM)}</div>
+ <div class="g" ${at(882,354,362,190)}><div class="k">Pression mémoire</div><div class="h" style="margin:10px 0 12px">Normale</div>${spark(312,62,5,'#8a6f4d')}</div>
+ ${card(882,560,173,208,'Swap','0,4','Go','sur le disque')}${card(1071,560,173,208,'Compressée','1,4','Go','gain de 2,9 Go')}
+ <div class="g" ${at(36,690,820,78,'padding:16px 26px')}><div class="row sp"><span>Xcode et le Navigateur occupent la moitié de la mémoire utilisée</span><button class="btn" data-view="processus">Libérer</button></div></div>`},
+
+stockage(){return `${gl('stockage')}${title('Stockage','Macintosh HD · 460 Go')}
+ <div class="abs" style="left:290px;width:300px;top:352px;text-align:center;pointer-events:none"><div class="num" style="font-size:66px">34</div><div class="s">Go libres</div></div>
+ <div class="g" ${at(882,88,362,372)}><div class="k" style="margin-bottom:8px">Ce qui prend de la place</div>${legend(DISK)}</div>
+ <div class="g" ${at(882,476,362,292)}><div class="k" style="margin-bottom:14px">Les plus gros dossiers</div>${[['DerivedData','41 Go'],['Photothèque','38 Go'],['Simulateurs iOS','29 Go'],['Téléchargements','18 Go']].map(f=>`<div class="row sp" style="height:46px;border-bottom:1px solid var(--line)"><div><div>${f[0]}</div><div class="s">${f[1]}</div></div><button class="btn q" data-toast="Ouverture dans le Finder (simulation)">Afficher</button></div>`).join('')}</div>
+ <div class="g" ${at(36,690,820,78,'padding:16px 26px')}><div class="row sp"><span>⚠ Disque occupé à 92 %. 70 Go de fichiers de développement peuvent être recréés.</span><button class="btn" data-toast="Analyse lancée (simulation)">Analyser</button></div></div>`},
+
+energie(){return `${gl('energie')}${title('Énergie et réseau','Branché sur secteur')}
+ <div class="abs" style="left:300px;width:280px;top:620px;text-align:center"><div class="num" style="font-size:54px">86<small>%</small></div></div>
+ ${card(882,88,173,150,'Santé','94','%','bonne')}${card(1071,88,173,150,'Cycles','142','','sur 1 000')}
+ <div class="g" ${at(882,254,362,250)}><div class="k">Batterie · 24 h</div><div style="margin:22px 0 10px">${spark(312,130,14,'#8a6f4d')}</div><div class="row sp s"><span>hier 14 h</span><span>maintenant</span></div></div>
+ <div class="g" ${at(882,520,362,248)}><div class="row sp"><div><div class="k">Reçu</div><div class="num" style="font-size:40px;margin-top:8px">4,8<small>Mo/s</small></div></div><div><div class="k">Envoyé</div><div class="num" style="font-size:40px;margin-top:8px">0,3<small>Mo/s</small></div></div></div><div style="margin-top:22px">${spark(312,84,8)}</div></div>`},
+
+alertes(){const rows=[['Disque presque plein','Prévenir quand il reste moins de 40 Go',85,true],['Mémoire saturée','Pression élevée pendant plus d’une minute',60,true],['Processeur en surchauffe de travail','Plus de 90 % pendant 5 minutes',90,true],['App trop gourmande','Une app dépasse 6 Go de mémoire',38,false],['Batterie','Rappel à 20 % et à 80 %',20,false]];
+ return `${title('Alertes','Discrètes, locales, réglables.')}
+ <div class="g" ${at(36,196,820,572,'padding:14px 30px')}>${rows.map(r=>`<div class="row sp" style="height:108px;border-bottom:1px solid var(--line)"><div><div class="h">${r[0]}</div><div class="s" style="margin-top:4px">${r[1]}</div></div><div class="row" style="gap:28px"><div style="width:150px">${track(r[2])}</div><button class="sw" role="switch" aria-checked="${r[3]}" aria-label="${r[0]}"></button></div></div>`).join('')}</div>
+ <div class="g" ${at(880,196,364,200)}><div class="k">Aperçu</div><div class="row" style="margin-top:20px;align-items:flex-start">${icon({n:'T',c:'#c4532d'},38)}<div><div><b>Thrust</b></div><div class="s">Il reste 34 Go sur votre disque.</div></div></div><div class="row" style="margin-top:24px;gap:8px"><button class="btn" data-view="stockage">Analyser</button><button class="btn q">Plus tard</button></div></div>
+ <div class="g" ${at(880,412,364,356)}><div class="k" style="margin-bottom:10px">Dernières alertes</div>${[['Disque presque plein','aujourd’hui, 09:12'],['Mémoire saturée','hier, 18:40'],['Processeur très sollicité','lundi, 11:05'],['Disque presque plein','dimanche, 21:30']].map(r=>`<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div>${r[0]}</div><div class="s">${r[1]}</div></div>`).join('')}</div>`},
+
+bureau(){const top=live().sort((a,b)=>b.mem-a.mem);return `<div class="menubar"><span>◉ 34 %</span><span>▤ 70 %</span><span>⛁ 92 %</span><span>Mar. 29 déc. 14:32</span></div>
+ <div class="abs" style="left:52px;top:80px;pointer-events:none"><div class="num" style="font-size:96px">14:32</div><div class="s" style="font-size:16px">mardi 29 décembre</div></div>
+ <div class="g" ${at(866,42,396,500)}><div class="row sp"><div class="h">Thrust</div><button class="s" data-view="orbite">Ouvrir la fenêtre ↗</button></div>
+  <div class="row sp" style="margin:20px 0 22px">${ring(34,104,'34%','CPU')}${ring(70,104,'70%','Mémoire')}${ring(92,104,'92%','Disque')}</div>
+  ${top.slice(0,4).map(p=>`<div class="row sp" style="height:48px;border-bottom:1px solid var(--line)"><div class="row">${icon(p,28)}<span>${p.n}</span></div><div class="row"><span class="s">${fr(p.mem)} Go</span>${p.locked?'🔒':`<button class="btn q" data-quit="${p.i}" style="padding:4px 10px!important">✕</button>`}</div></div>`).join('')}
+  <div class="s" style="margin-top:16px">Batterie 86 % · ↓ 4,8 Mo/s</div></div>
+ <div class="abs k" style="left:52px;top:448px">Panneau de bureau · grand</div>
+ <div class="g" ${at(44,478,560,278)}><div class="row sp"><div class="h">Orbite</div><span class="s">en direct</span></div>
+  <div class="abs" style="left:40px;top:70px;width:250px;height:180px">${[[95,50,84,'#e8d5bd'],[12,30,62,'#c4532d'],[196,22,48,'#d8a066'],[190,118,38,'#9b7a55'],[60,138,28,'#e8d3b4']].map(o=>`<div class="ic" style="position:absolute;left:${o[0]}px;top:${o[1]}px;width:${o[2]}px;height:${o[2]}px;background:${o[3]}"></div>`).join('')}</div>
+  <div class="abs" style="left:330px;top:74px;width:200px">${[['Processeur','34 %',34],['Mémoire','11,2 Go',70],['Stockage','34 Go libres',92]].map(m=>`<div style="margin-bottom:22px"><div class="row sp"><span class="s">${m[0]}</span><span>${m[1]}</span></div><div style="margin-top:8px">${track(m[2])}</div></div>`).join('')}</div></div>
+ <div class="abs k" style="left:628px;top:570px">Compact</div>
+ <div class="g" ${at(620,600,200,156,'text-align:center;padding:14px')}>${ring(70,100,'70%','Mémoire')}</div>
+ <div class="g" ${at(866,600,396,156)}><div class="row">${icon({n:'T',c:'#c4532d'},38)}<div><div><b>Disque presque plein</b></div><div class="s">Il reste 34 Go.</div></div></div><div class="row" style="margin-top:18px;gap:8px"><button class="btn" data-view="stockage">Analyser</button><button class="btn q">Plus tard</button></div></div>`}
+};
+
+/* 3D */
+const W=840,H=600,U=120,cam=new T.PerspectiveCamera(30,W/H,.1,100);cam.position.set(0,0,H/2/U/Math.tan(Math.PI/12));cam.updateMatrixWorld();
+const at3=(x,y,z=0)=>new T.Vector3((x-20-W/2)/U,(H/2-(y-80))/U,z);
+const std=(color,o={})=>new T.MeshPhysicalMaterial({color,metalness:.8,roughness:.22,clearcoat:1,clearcoatRoughness:.15,...o});
+const put=(p,g,m,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
+const sector=(r0,r1,a0,a1,depth)=>{const s=new T.Shape();s.absarc(0,0,r1,a0,a1,false);s.absarc(0,0,r0,a1,a0,true);
+ const g=new T.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:4,curveSegments:48});g.translate(0,0,-depth/2);return g};
+function donut(list,thick){const s=new T.Scene(),g=new T.Group();g.position.copy(at3(440,385));g.rotation.set(-.62,0,0);s.add(g);
+ const sum=list.reduce((n,m)=>n+m[2],0),parts=[];let a=Math.PI/2;
+ list.forEach((m,i)=>{const d=m[2]/sum*Math.PI*2,free=i===list.length-1,mid=a-d/2;
+  const o=put(g,sector(1.45,2.05,a-d+.025,a-.025,free?.08:thick-i*.035),std(m[3],free?{transparent:true,opacity:.35,metalness:.2}:{metalness:.3,roughness:.3,emissive:m[3],emissiveIntensity:.12}));parts.push([o,mid,i]);a-=d});
+ put(g,new T.TorusGeometry(2.3,.006,8,200),new T.MeshBasicMaterial({color:'#8a5a38',transparent:true,opacity:.4}));
+ const moon=put(g,new T.SphereGeometry(.13,48,32),std('#e8d5bd'));
+ return[s,t=>{g.rotation.z=Math.sin(t*.25)*.08;moon.position.set(Math.cos(t*.4)*2.3,Math.sin(t*.4)*2.3,0);parts.forEach(([o,m,i])=>{const l=.02+Math.max(0,Math.sin(t*.9-i*.8))*.045;o.position.set(Math.cos(m)*l,Math.sin(m)*l,0)})}]}
+let orbs=[],hit=null;
+const build={
+ orbite(){const s=new T.Scene(),c=at3(440,390),g=new T.Group();g.position.copy(c);s.add(g);
+  put(g,new T.SphereGeometry(.92,96,64),std('#eadac4',{metalness:.95,roughness:.14}));
+  put(g,new T.SphereGeometry(1.08,96,64),std('#ffffff',{metalness:.1,roughness:0,transparent:true,opacity:.14,iridescence:.6,depthWrite:false}));
+  const rings=[1.6,2.1,2.6].map((r,i)=>{const o=put(g,new T.TorusGeometry(r,.005,8,240),new T.MeshBasicMaterial({color:'#a8704a',transparent:true,opacity:.42}));o.rotation.set(1.22,(i-1)*.14,0);return o});
+  const sats=rings.map((o,i)=>put(o,new T.SphereGeometry(.04,24,16),std('#c4532d')));
+  orbs=APPS.map((a,i)=>{const o=put(g,new T.SphereGeometry(a.r,72,48),std(a.c,{metalness:.65,emissive:a.c,emissiveIntensity:.08}),a.pos[0],a.pos[1],.35);o.userData.i=i;
+   put(o,new T.TorusGeometry(a.r*1.28,.012,8,120),new T.MeshBasicMaterial({color:'#e0683c'})).name='halo';return o});
+  return[s,t=>orbs.forEach((o,i)=>{o.visible=!gone.has(i);o.position.y=APPS[i].pos[1]+Math.sin(t*.8+i*2)*.03;o.getObjectByName('halo').visible=i===sel;sats.forEach((m,k)=>{const q=t*(.25+k*.08)+k*2,r=[1.6,2.1,2.6][k];m.position.set(Math.cos(q)*r,Math.sin(q)*r,0)})})]},
+ puce(){const s=new T.Scene();const cold=new T.Color('#e8d8c0'),hot=new T.Color('#c4391d');
+  const list=CORES.map((v,i)=>{const perf=i<4,x=perf?235+i*135:185+(i-4)*108,y=perf?325:525,r=perf?.46:.36,col=cold.clone().lerp(hot,Math.min(1,v/70));
+   const p=at3(x,y);const o=put(s,new T.SphereGeometry(r,72,48),std(col,{emissive:col,emissiveIntensity:v/400}),p.x,p.y,0);
+   const h=put(s,new T.TorusGeometry(r*1.3,.008,8,120),new T.MeshBasicMaterial({color:'#a8704a',transparent:true,opacity:.5}),p.x,p.y,0);h.rotation.x=1.25;return[o,h,p.y,v]});
+  return[s,t=>list.forEach(([o,h,y,v],i)=>{o.position.y=y+Math.sin(t*(1+v/40)+i)*.03;h.position.y=o.position.y;h.rotation.y=Math.sin(t*(.3+v/100)+i)*.35})]},
+ memoire:()=>donut(MEM,.55),
+ stockage:()=>donut(DISK,.6),
+ energie(){const s=new T.Scene(),g=new T.Group();g.position.copy(at3(440,405));s.add(g);
+  const cap=(r,h)=>new T.CapsuleGeometry(r,h,24,96);
+  put(g,cap(.98,2.1),std('#ffffff',{metalness:.05,roughness:0,transparent:true,opacity:.2,iridescence:.4,depthWrite:false}));
+  const liquid=put(g,cap(.8,1.62),std('#d4612f',{metalness:.55,emissive:'#8a2a0c',emissiveIntensity:.35}),0,-.24,0);
+  [-1.2,0,1.2].forEach(y=>{const o=put(g,new T.TorusGeometry(1.06,.02,8,160),std('#a8805c'),0,y*.9,0);o.rotation.x=Math.PI/2});
+  const drops=[0,1,2,3,4].map(i=>put(g,new T.SphereGeometry(.07+i%3*.03,32,24),std('#e8a070')));
+  return[s,t=>{g.rotation.set(.12,t*.2,0);drops.forEach((d,i)=>{const q=t*.5+i*1.3;d.position.set(Math.cos(q)*1.5,Math.sin(q*.7+i)*1.2,Math.sin(q)*1.5)})}]}
+};
+const scenes={};for(const k in build)scenes[k]=build[k]();
+function envScene(isDark){const e=new T.Scene();
+ const sky=new T.Mesh(new T.SphereGeometry(20,48,32),new T.ShaderMaterial({side:T.BackSide,uniforms:{a:{value:new T.Color(isDark?'#2a1710':'#7a5138')},b:{value:new T.Color(isDark?'#b9775a':'#f3e3cc')}},
+  vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 a,b;varying vec3 p;void main(){gl_FragColor=vec4(mix(a,b,smoothstep(-9.,12.,p.y)),1.);}'}));e.add(sky);
+ [['#fff4e2',isDark?5:4,-6,6,5,6],['#ff7a40',isDark?5:2.2,7,-2,2,5],['#ffffff',isDark?3:4,3,5,8,2],['#ffd9b0',isDark?3:1,-2,-1,9,3]].forEach(([c,i,x,y,z,w])=>{const m=new T.Mesh(new T.CircleGeometry(w/2,48),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);e.add(m)});return e}
+const gls={};
+function glFor(k){if(k in gls)return gls[k];const c=$('#c-'+k);
+ try{const r=new T.WebGLRenderer({canvas:c,antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1.5);r.setSize(W,H,false);r.toneMapping=T.ACESFilmicToneMapping;
+  const pm=new T.PMREMGenerator(r);gls[k]={r,env:[false,true].map(d=>pm.fromScene(envScene(d),.04).texture)}}
+ catch(e){gls[k]=null}return gls[k]}
+/* les canvas 3D persistent d'un rendu à l'autre */
+const canvases={};for(const k in build){const c=document.createElement('canvas');c.className='gl';c.width=W;c.height=H;c.id='c-'+k;canvases[k]=c}
+function draw(t){if(!scenes[view])return;const[s,tick]=scenes[view];tick(t);
+ const g=glFor(view);if(!g)return;s.environment=g.env[+dark];g.r.toneMappingExposure=dark?1.15:1;g.r.render(s,cam);
+ const img=$('#still-'+view);if(img)img.hidden=true}
+function labels(){const el=$('#labels');if(!el)return;scenes.orbite[0].updateMatrixWorld(true);
+ el.innerHTML=live().map(a=>{const v=orbs[a.i].getWorldPosition(new T.Vector3()).project(cam),x=20+(v.x+1)*W/2,y=80+(1-v.y)*H/2;
+  return `<div class="lab" style="left:${x-75}px;top:${y+a.r*U*1.28+6}px"><b>${a.n}</b><br><span class="s">${fr(a.mem)} Go</span></div>`}).join('')}
+
+/* rendu et interactions */
+let now=1.6;
+function render(){
+ stage.classList.toggle('dark',dark);
+ stage.innerHTML=`<div class="stars"></div><div class="view">${html[view]()}</div>${view==='bureau'?'':`<div class="abs h" style="left:44px;top:28px">Thrust</div><nav class="nav">${VIEWS.slice(0,7).map(v=>`<button data-view="${v[0]}" aria-pressed="${v[0]===view}">${v[1]}</button>`).join('')}</nav><button class="abs btn q" style="left:1150px;top:28px" data-theme>${dark?'☀ Clair':'☾ Sombre'}</button>`}<div class="grain"></div>`;
+ const ph=$('#gl-'+view);
+ if(ph){ph.replaceWith(canvases[view]);const img=$('#still-'+view),u=STILLS[view+(dark?'-d':'-l')];if(u)img.src=u;else img.hidden=true}
+ draw(now);labels();
+ $('#tools').innerHTML=VIEWS.map(v=>`<button data-view="${v[0]}" aria-pressed="${v[0]===view}">${v[1]}</button>`).join('')+`<span class="gap"></span><button data-mode="0" aria-pressed="${!dark}">Clair</button><button data-mode="1" aria-pressed="${dark}">Sombre</button>`;
+}
+function toast(m){stage.querySelector('.toast')?.remove();stage.insertAdjacentHTML('beforeend',`<div class="toast" role="status">${m}</div>`);setTimeout(()=>stage.querySelector('.toast')?.remove(),2200)}
+function confirmQuit(i,force){const a=APPS[i];stage.insertAdjacentHTML('beforeend',`<div class="modal" role="dialog" aria-modal="true"><div class="g"><div style="display:flex;justify-content:center">${icon(a,64)}</div><div class="h" style="margin:18px 0 8px">${force?'Forcer à quitter':'Quitter'} ${a.n} ?</div><div class="s">${force?'Les modifications non enregistrées seront perdues.':`Cela libérera environ ${fr(a.mem)} Go de mémoire.`}</div><div class="row" style="justify-content:center;margin-top:24px;gap:10px"><button class="btn q" data-cancel>Annuler</button><button class="btn" data-ok="${i}">${force?'Forcer à quitter':'Quitter'}</button></div></div></div>`)}
+document.addEventListener('click',e=>{const b=e.target.closest('button');
+ if(!b){if(e.target===canvases.orbite&&view==='orbite'){const q=canvases.orbite.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-q.left)/q.width*2-1,1-(e.clientY-q.top)/q.height*2),cam);
+   const h=ray.intersectObjects(orbs.filter(o=>o.visible),false)[0];if(h){sel=h.object.userData.i;render()}}return}
+ const d=b.dataset;
+ if(d.view){view=d.view;render()}else if(d.mode){dark=d.mode==='1';render()}else if('theme' in d){dark=!dark;render()}
+ else if(d.sel){sel=+d.sel;render()}else if(d.sort){sort=d.sort;render()}
+ else if(d.quit)confirmQuit(+d.quit,false);else if(d.force)confirmQuit(+d.force,true);
+ else if('cancel' in d)stage.querySelector('.modal').remove();
+ else if(d.ok){gone.add(+d.ok);const n=APPS[+d.ok].n;sel=live()[0].i;render();toast(`${n} a été quitté (simulation)`)}
+ else if(d.toast)toast(d.toast);
+ else if(b.classList.contains('sw'))b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true')});
+const fit=()=>stage.style.transform=`scale(${stage.parentElement.clientWidth/1280})`;
+addEventListener('resize',fit);
+const hash=location.hash.slice(1).split(',');if(VIEWS.some(v=>v[0]===hash[0]))view=hash[0];dark=hash.includes('dark');
+await document.fonts.ready;render();fit();
+window.snap=()=>{const out={};for(const k in build){view=k;for(const d of[false,true]){dark=d;render();out[k+(d?'-d':'-l')]=canvases[k].toDataURL('image/webp',.66)}}return out};
+let visible=true;new IntersectionObserver(e=>visible=e[0].isIntersecting).observe(stage);
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)(function loop(ms){now=ms/1000+1.6;if(visible&&!document.hidden)draw(now);requestAnimationFrame(loop)})(0);
+</script>
+</body></html>

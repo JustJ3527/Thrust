@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thrust : propositions, série 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@400..800&family=Geist:wght@300..600&family=Outfit:wght@200..600&family=Archivo:wdth,wght@62..125,300..800&family=JetBrains+Mono:wght@300..500&family=Space+Grotesk:wght@300..600&family=Martian+Mono:wght@300..500&family=Fraunces:opsz,wght@9..144,300..500&family=DM+Sans:wght@300..600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+section{margin:0 0 48px}
+h2{font-size:18px;margin:0 0 4px}
+.desc{font-size:13px;line-height:1.55;margin:0 0 12px;opacity:.75}
+.frame{position:relative;width:100%;overflow:hidden;border-radius:14px;margin-bottom:8px}
+.stage{position:absolute;left:0;top:0;width:1280px;transform-origin:0 0;overflow:hidden;color:var(--ink);background:var(--bg);font-family:var(--body);font-size:14px}
+.main{height:800px}.comp{height:430px}
+.abs{position:absolute}
+.stage canvas,.stage img.still{position:absolute;left:0;top:0;width:1280px;height:800px}
+.grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:var(--grain,.6);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
+.g{position:absolute;background:var(--glass);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);box-shadow:inset 0 1px 0 var(--shine),0 30px 70px var(--shadow);padding:20px 22px;overflow:hidden}
+.num{font-family:var(--display);font-weight:var(--dw);line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:var(--ls,0)}
+.num small{font-size:.36em;opacity:.55;letter-spacing:0;margin-left:3px;font-family:var(--body);font-weight:400}
+.k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;white-space:nowrap}
+.s{font-size:12px;opacity:.6;white-space:nowrap}
+.row{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}
+.ic{width:28px;height:28px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--chip);border:1px solid var(--line)}
+.proc{display:grid;grid-template-columns:28px 1fr 56px 56px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.proc:last-child{border:0}.proc span{text-align:right;opacity:.65;font-size:13px}
+.btn{display:inline-block;padding:8px 16px;border-radius:var(--br,30px);background:var(--acc);color:var(--on);font-size:12px;font-weight:600;white-space:nowrap}
+.btn.q{background:var(--chip);color:var(--ink);border:1px solid var(--line)}
+.cores{display:flex;gap:5px;align-items:flex-end;height:44px}.cores i{flex:1;border-radius:3px;background:var(--acc);min-height:4px}.cores i:nth-child(n+5){background:var(--acc2)}
+.track{height:6px;border-radius:4px;background:var(--line);overflow:hidden}.track i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+svg.sl{display:block;overflow:visible}
+.menubar{position:absolute;left:0;top:0;right:0;height:30px;display:flex;justify-content:flex-end;align-items:center;gap:18px;padding:0 20px;font-size:13px;background:var(--chip);backdrop-filter:blur(20px);white-space:nowrap}
+.cap{position:absolute;bottom:12px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.55;white-space:nowrap}
+.chart{display:flex;flex-wrap:wrap;gap:14px;margin-top:4px;font-size:12px;align-items:center}
+.chart i{width:18px;height:18px;border-radius:6px;border:1px solid var(--border,#8884);display:inline-block;vertical-align:middle;margin-right:6px}
+
+.e{--bg:radial-gradient(760px 560px at 40% 46%,#2f6a72,transparent 72%),radial-gradient(900px 620px at 100% 104%,#e0a45a,transparent 58%),radial-gradient(600px 500px at 0 100%,#0f3a45,transparent),#060b10;--ink:#f4f1ea;--glass:linear-gradient(155deg,#ffffff1a,#ffffff05);--line:#ffffff1f;--shine:#ffffff26;--shadow:#0006;--chip:#ffffff12;--acc:#f0b864;--acc2:#6fc7cf;--on:#1b1206;--r:24px;--body:Geist,sans-serif;--display:Doto,monospace;--dw:700}
+.f{--bg:radial-gradient(640px 520px at 22% 20%,#5b2fd0,transparent 68%),radial-gradient(600px 500px at 84% 78%,#0f8f86,transparent 66%),radial-gradient(520px 420px at 88% 10%,#b8356f,transparent 70%),radial-gradient(700px 500px at 10% 100%,#241a6b,transparent),#0b0718;--ink:#f6f2ff;--glass:linear-gradient(150deg,#ffffff1c,#ffffff08);--line:#ffffff22;--shine:#ffffff33;--shadow:#1004;--chip:#ffffff14;--acc:#8ff5dc;--acc2:#c59bff;--on:#08201b;--r:34px;--body:Outfit,sans-serif;--display:Outfit,sans-serif;--dw:200;--ls:-.03em}
+.gm{--bg:radial-gradient(900px 700px at 68% 34%,#4a4c52,transparent 70%),linear-gradient(180deg,#141518,#08080a);--ink:#ececea;--glass:linear-gradient(180deg,#ffffff0e,#ffffff04);--line:#ffffff24;--shine:#ffffff18;--shadow:#0007;--chip:#ffffff10;--acc:#ff5310;--acc2:#c9ccd2;--on:#fff;--r:4px;--br:3px;--body:Archivo,sans-serif;--display:Archivo,sans-serif;--dw:300;--ls:-.04em;--grain:.45}
+.h{--bg:radial-gradient(520px 520px at 50% 48%,#12365c,transparent 72%),radial-gradient(700px 400px at 100% 0,#2a1430,transparent),#03060c;--ink:#e6f4ff;--glass:linear-gradient(160deg,#8fd0ff12,#8fd0ff03);--line:#8fd0ff26;--shine:#bfe6ff1f;--shadow:#0008;--chip:#8fd0ff14;--acc:#7dd3fc;--acc2:#ff8a73;--on:#04121d;--r:14px;--br:8px;--body:"Space Grotesk",sans-serif;--display:"Space Grotesk",sans-serif;--dw:300;--ls:-.03em}
+.i{--bg:radial-gradient(700px 520px at 46% 40%,#fff6e8,transparent 70%),radial-gradient(700px 520px at 100% 100%,#e2875a,transparent 66%),radial-gradient(600px 500px at 0 100%,#d9b98f,transparent 70%),radial-gradient(500px 400px at 100% 0,#f2c9a8,transparent),#e9dfd1;--ink:#2b1f18;--glass:linear-gradient(150deg,#ffffff8c,#ffffff33);--line:#5b3a2422;--shine:#fff;--shadow:#6b3a1c26;--chip:#ffffff73;--acc:#c4532d;--acc2:#8a6f4d;--on:#fff6ee;--r:28px;--body:"DM Sans",sans-serif;--display:Fraunces,serif;--dw:300;--ls:-.02em;--grain:.5}
+.gm .k,.h .s,.h .k{font-family:"JetBrains Mono",monospace;font-size:11px}
+.h .k,.h .s{font-family:"Martian Mono",monospace;font-size:10px}
+.gm .num{font-stretch:125%}
+.streak{position:absolute;height:90px;filter:blur(34px);border-radius:50%;opacity:.35}
+</style></head><body>
+<div id="root"></div>
+
+<script>
+const $=(h)=>h;
+const spark=(w,h,seed,col,fill=true)=>{let v=.5,p=[];for(let i=0;i<40;i++){v+=Math.sin(seed*7+i*1.7)*.09+Math.sin(seed+i*.55)*.07;v=Math.max(.08,Math.min(.92,v));p.push([i*w/39,h-v*h])}
+ const d='M'+p.map(a=>a.map(n=>n.toFixed(1)).join(' ')).join('L'),id='s'+seed+w+h;
+ return `<svg class="sl" width="${w}" height="${h}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".45"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>${fill?`<path d="${d}L${w} ${h}L0 ${h}Z" fill="url(#${id})"/>`:''}<path d="${d}" fill="none" stroke="${col}" stroke-width="1.8"/><circle cx="${p[39][0]}" cy="${p[39][1]}" r="3.5" fill="${col}"/></svg>`};
+const P=[["X","Xcode","18 %","3,1 Go"],["N","Navigateur","9 %","2,4 Go"],["S","Simulateur","4 %","1,6 Go"],["M","Messagerie","2 %","0,8 Go"],["♪","Musique","1 %","0,4 Go"],["W","WindowServer","1 %","0,3 Go"]];
+const procs=n=>P.slice(0,n).map(p=>`<div class="proc"><div class="ic">${p[0]}</div><div>${p[1]}</div><span>${p[2]}</span><span>${p[3]}</span></div>`).join('');
+const cores=()=>`<div class="cores">${[72,58,46,39,28,22,31,18,14,12].map(v=>`<i style="height:${v}%"></i>`).join('')}</div>`;
+const track=v=>`<div class="track"><i style="width:${v}%"></i></div>`;
+const ring=(v,s,t)=>{const r=s/2-6,c=2*Math.PI*r;return `<svg width="${s}" height="${s}" style="display:block"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="7"/><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="var(--acc)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 ${s/2} ${s/2})"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="var(--ink)" style="font:var(--dw) ${s*.24}px var(--display)">${t}</text></svg>`};
+const at=(x,y,w,h,extra='')=>`style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}"`;
+const stat=(label,val,unit,sub,size=54)=>`<div class="k">${label}</div><div class="num" style="font-size:${size}px;margin:12px 0 6px">${val}<small>${unit}</small></div><div class="s">${sub}</div>`;
+
+/* fenêtres détaillées */
+const main={
+e:()=>`${[[60,190,520,'#bfe8e8'],[240,330,620,'#f0b864'],[20,470,460,'#9ecbd0']].map(s=>`<div class="streak" style="left:${s[0]}px;top:${s[1]}px;width:${s[2]}px;background:${s[3]}"></div>`).join('')}<CANVAS>
+ <div class="abs" style="left:44px;top:34px;letter-spacing:.42em;font-size:16px">THRUST</div>
+ <div class="abs row" style="left:330px;top:24px;gap:6px"><span class="btn">Vue d’ensemble</span><span class="btn q">Processus</span><span class="btn q">Stockage</span><span class="btn q">Historique</span></div>
+ <div class="abs" style="left:44px;top:92px;font-size:38px;line-height:1.12;font-weight:300">Tout tourne rond.<br><span style="opacity:.55">Le disque se remplit.</span></div>
+ <div class="abs" style="left:44px;top:430px"><div class="num" style="font-size:118px">34%</div><div class="s">Régime processeur · 10 cœurs</div></div>
+ <div class="abs" style="left:660px;top:200px;text-align:right;width:190px"><div class="num" style="font-size:46px">18%</div><div class="s">Graphiques</div><div style="height:22px"></div><div class="num" style="font-size:46px">86%</div><div class="s">Batterie · santé 94 %</div></div>
+ <div class="g" ${at(880,30,370,740)}><div class="row sp"><div style="font-size:19px">Processus</div><div class="s">CPU · Mémoire</div></div><div style="margin-top:12px">${procs(6)}</div>
+  <div style="margin-top:26px" class="row sp"><div class="k">Cœurs</div><div class="s">4 perf. · 6 eff.</div></div><div style="margin-top:14px">${cores()}</div>
+  <div style="position:absolute;left:22px;right:22px;bottom:22px;border-radius:18px;padding:16px;background:var(--chip)"><div>Xcode occupe 3,1 Go</div><div class="s" style="margin:4px 0 12px">Le plus lourd depuis 40 minutes</div><span class="btn">Quitter Xcode</span> <span class="btn q">Ignorer</span></div></div>
+ <div class="g" ${at(30,590,270,180)}>${stat('Mémoire','11,2','Go','sur 16 Go · pression normale')}<div style="margin-top:14px">${spark(226,34,2,'#6fc7cf')}</div></div>
+ <div class="g" ${at(314,590,270,180)}>${stat('Stockage','34','Go','libres sur 460 Go')}<div style="margin-top:26px">${track(92)}</div></div>
+ <div class="g" ${at(598,590,268,180)}>${stat('Réseau','4,8','Mo/s','reçus · 0,3 envoyés')}<div style="margin-top:14px">${spark(224,34,5,'#f0b864')}</div></div>`,
+
+f:()=>`<CANVAS>
+ <div class="abs" style="left:44px;top:30px;font-size:22px;font-weight:500">thrust<span style="color:var(--acc)">.</span></div>
+ <div class="abs row" style="left:515px;top:26px;gap:4px;padding:4px;border-radius:40px;background:var(--chip);border:1px solid var(--line)"><span class="btn">En direct</span><span class="btn q" style="border:0;background:none">1 h</span><span class="btn q" style="border:0;background:none">24 h</span><span class="btn q" style="border:0;background:none">7 j</span></div>
+ <div class="abs" style="left:440px;width:400px;top:270px;text-align:center;text-shadow:0 4px 30px #0b0718"><div class="num" style="font-size:150px">92</div><div class="k" style="opacity:.85">Santé du Mac</div></div>
+ <div class="abs" style="left:440px;width:400px;top:584px;text-align:center;font-size:19px;font-weight:300">Respiration calme. <span style="opacity:.55">Disque à libérer.</span></div>
+ <div class="g" ${at(36,96,330,230)}>${stat('Processeur','34','%','4 cœurs performance actifs',72)}<div style="margin-top:14px">${spark(286,50,3,'#8ff5dc')}</div></div>
+ <div class="g" ${at(36,346,330,230)}>${stat('Mémoire','11,2','Go','compressée 1,4 · swap 0,4',72)}<div style="margin-top:14px">${spark(286,50,8,'#c59bff')}</div></div>
+ <div class="g" ${at(914,96,330,230)}>${stat('Graphiques','18','%','10 cœurs GPU',72)}<div style="margin-top:14px">${spark(286,50,11,'#ff9ccb')}</div></div>
+ <div class="g" ${at(914,346,330,230)}><div class="k">Stockage</div><div class="row" style="margin-top:18px;gap:20px">${ring(92,132,'92%')}<div><div class="num" style="font-size:44px">34<small>Go</small></div><div class="s">disponibles</div><div style="margin-top:12px"><span class="btn">Analyser</span></div></div></div></div>
+ <div class="g" ${at(36,624,1208,150,'padding:16px 22px')}><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 44px">${procs(6)}</div></div>`,
+
+gm:()=>`<CANVAS>
+ <div class="abs" style="left:40px;top:28px;font-stretch:125%;font-weight:800;font-size:22px">THRUST</div>
+ <div class="abs k" style="left:190px;top:36px">MacBook Pro · M4 · 16 Go</div>
+ <div class="abs k" style="right:40px;top:36px">Fonctionne depuis 3 j 04 h</div>
+ <div class="abs" style="left:40px;right:40px;top:70px;height:1px;background:var(--line)"></div>
+ <div class="abs" style="left:40px;top:96px"><div class="k">Charge processeur</div><div class="num" style="font-size:176px;margin-top:8px">34<small style="color:var(--acc);opacity:1">%</small></div></div>
+ <div class="abs" style="left:44px;top:330px;width:320px">${spark(320,70,4,'#ff5310')}<div class="row sp s" style="margin-top:8px"><span>−60 s</span><span>maintenant</span></div></div>
+ <div class="abs k" style="left:580px;top:548px;width:600px;text-align:center">Chaque colonne est un cœur · orange au-delà de 30 %</div>
+ ${[['Mémoire','11,2','Go','Pression normale',70],['Graphiques','18','%','10 cœurs GPU',18],['Stockage','34','Go','Libres · alerte 92 %',92],['Batterie','86','%','142 cycles',86]].map((m,i)=>`<div class="abs" ${at(40+i*180,590,164,180)}><div style="height:1px;background:${i==2?'var(--acc)':'var(--line)'};margin-bottom:16px"></div>${stat(m[0],m[1],m[2],m[3],52)}<div style="margin-top:20px">${track(m[4])}</div></div>`).join('')}
+ <div class="g" ${at(780,578,460,200,'padding:6px 20px')}>${procs(3)}<div class="row" style="margin-top:6px;justify-content:flex-end;gap:8px"><span class="btn q">Détails</span><span class="btn">Forcer à quitter</span></div></div>`,
+
+h:()=>`<CANVAS>
+ <div class="abs" style="left:40px;top:30px;font-weight:600;letter-spacing:.3em">◎ THRUST</div>
+ <div class="abs k" style="right:40px;top:34px">● en direct · 1 s</div>
+ <svg class="abs" style="left:0;top:0" width="1280" height="800" fill="none" stroke="var(--line)"><circle cx="640" cy="390" r="300"/><circle cx="640" cy="390" r="332" stroke-dasharray="1 11" stroke-width="8"/><path d="M308 390H250M972 390H1030M640 58V30M640 722V750"/></svg>
+ <div class="abs" style="left:490px;width:300px;top:326px;text-align:center;text-shadow:0 0 24px #03060c,0 0 12px #03060c"><div class="num" style="font-size:96px">34<small>%</small></div><div class="k" style="opacity:.9">activité</div></div>
+ ${[['CPU','34','%',1,'#7dd3fc',40,90],['Mémoire','11,2','Go',6,'#ff8a73',40,292],['GPU','18','%',9,'#7dd3fc',40,494],['Réseau ↓','4,8','Mo/s',13,'#7dd3fc',1010,90]].map(m=>`<div class="g" ${at(m[5],m[6],230,184)}>${stat(m[0],m[1],m[2],'',48)}<div style="margin-top:6px">${spark(186,52,m[3],m[4])}</div></div>`).join('')}
+ <div class="g" ${at(1010,292,230,184)}>${stat('Disque','92','%','34 Go libres',48)}<div style="margin-top:18px">${track(92)}</div></div>
+ <div class="g" ${at(1010,494,230,184)}>${stat('Batterie','86','%','santé 94 % · 142 cycles',48)}<div style="margin-top:18px">${track(86)}</div></div>
+ <div class="g" ${at(310,706,660,70,'padding:19px 24px;border-radius:40px')}><div class="row sp" style="white-space:nowrap">${P.slice(0,4).map(p=>`<span>${p[1]} <span class="s">${p[2]}</span></span>`).join('')}<span class="s">tout voir →</span></div></div>`,
+
+i:()=>`<CANVAS>
+ <div class="abs" style="left:44px;top:28px;font:400 28px Fraunces,serif">Thrust</div>
+ <div class="abs" style="left:44px;top:90px;font:300 46px/1.1 Fraunces,serif">Votre Mac,<br>en orbite.</div>
+ <div class="abs s" style="left:46px;top:204px;white-space:normal;width:250px;line-height:1.6;font-size:14px">Chaque sphère est une app. Plus elle est grosse, plus elle prend de mémoire.</div>
+ <div id="labels"></div>
+ <div class="g" ${at(890,30,354,430)}><div class="row sp"><div class="num" style="font-size:28px">Xcode</div><span class="ic">X</span></div><div class="s" style="margin-top:6px">App sélectionnée · ouverte depuis 2 h 14</div>
+  <div class="row" style="gap:36px;margin:22px 0 14px"><div><div class="num" style="font-size:54px">3,1<small>Go</small></div><div class="s">mémoire</div></div><div><div class="num" style="font-size:54px">18<small>%</small></div><div class="s">processeur</div></div></div>
+  ${spark(308,90,7,'#c4532d')}<div class="row" style="margin-top:24px;gap:8px"><span class="btn">Quitter</span><span class="btn q">Forcer à quitter</span><span class="btn q">Afficher</span></div></div>
+ ${[['Processeur','34','%',34],['Mémoire','11,2','Go',70],['Graphiques','18','%',18],['Stockage','34','Go libres',92]].map((m,i)=>`<div class="g" ${at(36+i*306,610,290,160)}>${stat(m[0],m[1],m[2],'',54)}<div style="margin-top:22px">${track(m[3])}</div></div>`).join('')}
+ <div class="g" ${at(890,478,354,112,'padding:18px 22px')}><div class="row sp"><div><div class="k">Batterie</div><div class="num" style="font-size:36px;margin-top:8px">86<small>%</small></div></div><div><div class="k">Réseau</div><div class="num" style="font-size:36px;margin-top:8px">4,8<small>Mo/s</small></div></div></div></div>`
+};
+/* barre des menus + panneau de bureau */
+const comp=()=>`<div class="menubar"><span>▲ 34 %</span><span>▤ 70 %</span><span>⛁ 92 %</span><span>Mar. 29 déc.  14:32</span></div>
+ <div class="g" ${at(870,42,390,362)}><div class="row sp"><b style="font-weight:600">Thrust</b><span class="s">Ouvrir la fenêtre ↗</span></div>
+  <div class="row sp" style="margin:16px 0 14px">${ring(34,104,'34%')}${ring(70,104,'70%')}${ring(92,104,'92%')}</div>
+  <div class="row sp s" style="padding:0 30px"><span>CPU</span><span>Mémoire</span><span>Disque</span></div><div style="margin-top:8px">${procs(3)}</div></div>
+ <div class="g" ${at(44,84,770,210,'padding:26px 30px')}><div class="row sp" style="align-items:flex-start">
+  <div>${stat('Processeur','34','%','4,8 Mo/s ↓',62)}<div style="margin-top:14px">${spark(160,40,2,'var(--acc)')}</div></div>
+  <div>${stat('Mémoire','11,2','Go','pression normale',62)}<div style="margin-top:14px">${spark(160,40,6,'var(--acc2)')}</div></div>
+  <div>${stat('Disque','34','Go','libres',62)}<div style="margin-top:30px;width:150px">${track(92)}</div></div></div></div>
+ <div class="g" ${at(44,316,770,74,'padding:16px 24px;border-radius:40px')}><div class="row sp"><span style="white-space:nowrap">⚠ Il reste 34 Go sur votre disque</span><span class="row" style="gap:8px"><span class="btn">Analyser</span><span class="btn q">Plus tard</span></span></div></div>
+ <div class="cap" style="left:44px">Panneau de bureau et alerte</div><div class="cap" style="left:890px">Barre des menus</div>`;
+
+const meta=[
+ ['e','E · Signal II','Ma recommandation précédente, aboutie : la turbine dans l’ambiance pétrole et ambre, avec chiffres en matrice de points. L’hélice tourne selon la charge.','Geist + Doto',['#060B10','#2F6A72','#6FC7CF','#F0B864']],
+ ['f','F · Aurore','Une forme de verre irisé qui respire : calme quand le Mac va bien, agitée quand il force. Cartes très arrondies, typo fine.','Outfit',['#0B0718','#5B2FD0','#8FF5DC','#C59BFF']],
+ ['gm','G · Monolithe','Aluminium, graphite et un seul orange de signalisation. Les 10 colonnes 3D sont vos 10 cœurs. Rigueur d’un instrument de studio.','Archivo étendu + JetBrains Mono',['#08080A','#4A4C52','#C9CCD2','#FF5310']],
+ ['h','H · Essaim','Des milliers de particules forment un noyau qui s’agite avec l’activité. Interface de salle de contrôle, bleu glacier et corail.','Space Grotesk + Martian Mono',['#03060C','#12365C','#7DD3FC','#FF8A73']],
+ ['i','I · Orbites','Version claire et chaude : sable et terre cuite, métal poli. Les apps orbitent autour du Mac, leur taille indique la mémoire utilisée.','Fraunces + DM Sans',['#E9DFD1','#2B1F18','#C4532D','#8A6F4D']]];
+document.getElementById('root').innerHTML=meta.map(([k,t,d,font,cols])=>`<section><h2>${t}</h2><p class="desc">${d}</p>
+ <div class="frame" style="aspect-ratio:1280/800"><div class="stage main ${k}">${main[k]().replace('<CANVAS>',`<canvas id="c-${k}" width="1280" height="800"></canvas>`)}<div class="grain"></div></div></div>
+ <div class="frame" style="aspect-ratio:1280/430"><div class="stage comp ${k}">${comp()}<div class="grain"></div></div></div>
+ <div class="chart">${cols.map(c=>`<span><i style="background:${c}"></i>${c}</span>`).join('')}<span>Typo : ${font}</span></div></section>`).join('');
+const fit=()=>document.querySelectorAll('.frame').forEach(f=>f.firstElementChild.style.transform=`scale(${f.clientWidth/1280})`);
+addEventListener('resize',fit);fit();
+</script>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+await document.fonts.ready;
+const views=[],U=149;
+const P3=(px,py,z=0)=>new T.Vector3((px-640)/U,(400-py)/U,z);
+const mat=o=>new T.MeshPhysicalMaterial(o);
+const add=(p,g,m,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
+function view(k,bg,lights,build){
+ const c=document.getElementById('c-'+k);if(!c)return;
+ try{
+  const r=new T.WebGLRenderer({canvas:c,antialias:true,alpha:true,preserveDrawingBuffer:true});
+  r.setPixelRatio(1.25);r.setSize(1280,800,false);r.toneMapping=T.ACESFilmicToneMapping;
+  const s=new T.Scene(),cam=new T.PerspectiveCamera(30,1.6,.1,100);cam.position.set(0,0,10.02);cam.updateMatrixWorld();
+  const env=new T.Scene();env.background=new T.Color(bg);
+  lights.forEach(([col,i,x,y,z,w,h])=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(col).multiplyScalar(i),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)});
+  s.environment=new T.PMREMGenerator(r).fromScene(env,k==='i'?.16:.02).texture;
+  const v={c,r,s,cam};v.tick=build(s,cam)||(()=>{});v.tick(1.6);r.render(s,cam);views.push(v);
+ }catch(e){console.warn(k,e.message)}
+}
+
+/* E : turbine */
+view('e','#0a151b',[['#ffc782',6,5,2,3,2,6],['#8fe3ee',4,-6,1,2,1.5,6],['#ffffff',5,-1,6,3,6,1],['#2f6a72',2,0,-6,2,8,5],['#ffffff',2,2,1,7,1,1]],s=>{
+ const g=new T.Group(),fan=new T.Group();g.position.copy(P3(530,385));g.scale.setScalar(.66);s.add(g);g.add(fan);
+ const titan=mat({color:'#aab4bb',metalness:1,roughness:.22,side:2,clearcoat:.6}),dark=mat({color:'#1d282e',metalness:1,roughness:.3}),gold=mat({color:'#e3ae66',metalness:1,roughness:.18});
+ const shell=new T.LatheGeometry([[1.86,-1.3],[2.0,-.9],[2.17,-.2],[2.2,.25],[2.12,.46],[2.0,.52],[1.91,.42],[1.86,.1],[1.84,-1.3]].map(p=>new T.Vector2(...p)),160);
+ add(g,shell,mat({color:'#33454e',metalness:1,roughness:.2,clearcoat:1,side:2})).rotation.x=Math.PI/2;
+ add(g,new T.TorusGeometry(2.01,.035,16,200),gold,0,0,.52);
+ add(g,new T.TorusGeometry(1.82,.012,8,200),new T.MeshBasicMaterial({color:'#f7c57c'}),0,0,.05);
+ const bg=new T.PlaneGeometry(.34,1.34,10,32),p=bg.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),t=(y+.67)/1.34,a=.55+t*.55,w=x*(.62+Math.sin(t*2.6)*.55);
+  p.setXYZ(i,w*Math.cos(a)+t*t*.26,y,w*Math.sin(a)+Math.sin(x*9)*.01)}
+ bg.computeVertexNormals();
+ for(let i=0;i<30;i++){const h=new T.Group();h.rotation.z=i/30*Math.PI*2;add(h,bg,titan,0,1.14,0);fan.add(h)}
+ for(let i=0;i<44;i++){const h=new T.Group();h.rotation.z=i/44*Math.PI*2;const b=add(h,new T.BoxGeometry(.05,1.3,.3),dark,0,1.15,-.85);b.rotation.y=.6;g.add(h)}
+ const spin=add(fan,new T.LatheGeometry([[0,.95],[.14,.88],[.3,.68],[.45,.38],[.54,0],[.56,-.2]].map(q=>new T.Vector2(...q)),80),mat({color:'#141c21',metalness:1,roughness:.12,clearcoat:1}),0,0,.06);spin.rotation.x=Math.PI/2;
+ const curve=new T.CatmullRomCurve3(Array.from({length:40},(_,i)=>{const t=i/39,a=t*5.2,r=.04+t*.46;return new T.Vector3(Math.cos(a)*r,Math.sin(a)*r,1.02-t*t*.78)}));
+ add(fan,new T.TubeGeometry(curve,100,.022,8),new T.MeshBasicMaterial({color:'#f4ead8'}));
+ add(g,new T.CircleGeometry(1.84,96),new T.MeshBasicMaterial({color:'#f0a350',transparent:true,opacity:.16}),0,0,-1.25);
+ return t=>{fan.rotation.z=-t*1.1;g.rotation.set(.1,.36+Math.sin(t*.35)*.05,0)}});
+
+/* F : verre qui respire */
+view('f','#5a43b8',[['#8ff5dc',4,5,-2,3,4,4],['#c59bff',5,-5,3,2,3,6],['#ff7ab8',4,4,4,-2,4,3],['#ffffff',7,-2,5,4,2,1],['#ffffff',3,3,0,6,.5,4],['#8ff5dc',2,0,-6,0,9,5],['#ffd1ec',3,0,1,8,3,3]],s=>{
+ let geo=new T.IcosahedronGeometry(1.5,48);geo.deleteAttribute('uv');geo.deleteAttribute('normal');geo=mergeVertices(geo);
+ const base=geo.attributes.position.array.slice();
+ const blob=add(s,geo,mat({color:'#d9ccff',emissive:'#3a1d9a',emissiveIntensity:.35,metalness:.7,roughness:.08,iridescence:1,iridescenceIOR:1.8,iridescenceThicknessRange:[150,900],clearcoat:1,clearcoatRoughness:.05,transparent:true,opacity:.9}));
+ blob.position.copy(P3(640,345));blob.scale.setScalar(.88);
+ return t=>{const p=geo.attributes.position;for(let i=0;i<p.count;i++){const x=base[i*3],y=base[i*3+1],z=base[i*3+2];
+   const n=1+.09*Math.sin(2.1*x+t*.8)*Math.sin(1.9*y+t*.6)+.07*Math.sin(2.6*z+1.7*x+t*.7)+.03*Math.sin(4*y-3*z+t);p.setXYZ(i,x*n,y*n,z*n)}
+  p.needsUpdate=true;geo.computeVertexNormals();blob.rotation.set(t*.07,t*.11,0)}});
+
+/* G : dix cœurs en aluminium */
+view('gm','#101114',[['#ffffff',6,-4,6,3,5,1.5],['#ffffff',3,6,2,1,1,7],['#ff8a50',2,3,-3,5,3,1],['#8a8f99',1.5,-6,0,0,6,6],['#ffffff',2,0,7,-4,8,3]],s=>{
+ const g=new T.Group();g.position.copy(P3(880,360));g.rotation.set(.62,-.68,0);g.scale.setScalar(.62);s.add(g);
+ const alu=mat({color:'#b9bcc2',metalness:1,roughness:.34}),black=mat({color:'#1a1b1f',metalness:.9,roughness:.38}),hot=mat({color:'#ff5310',metalness:.55,roughness:.3,emissive:'#ff3c00',emissiveIntensity:.35});
+ add(g,new RoundedBoxGeometry(5.3,.3,2.7,4,.08),black,0,-.2,0);
+ add(g,new RoundedBoxGeometry(5.5,.1,2.9,4,.04),alu,0,-.42,0);
+ const load=[72,58,46,39,28,22,31,18,14,12],cols=[];
+ load.forEach((v,i)=>{const x=(i%5-2)*1.0,z=(Math.floor(i/5)-.5)*1.15,h=.22+v/100*2.1,col=new T.Group();col.position.set(x,0,z);g.add(col);
+  for(let f=0;f<Math.round(h/.115);f++)add(col,new RoundedBoxGeometry(.72,.075,.82,2,.025),v>30?hot:alu,0,f*.115,0);
+  add(g,new RoundedBoxGeometry(.8,.05,.9,2,.02),alu,x,-.04,z);cols.push(col)});
+ return t=>{cols.forEach((c,i)=>c.scale.y=1+Math.sin(t*1.8+i*1.3)*.07);g.rotation.y=-.68+Math.sin(t*.25)*.06}});
+
+/* H : essaim */
+view('h','#03060c',[['#ffffff',1,0,5,5,3,3]],s=>{
+ const dot=document.createElement('canvas');dot.width=dot.height=64;const x=dot.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'#fff');gr.addColorStop(.35,'#ffffffcc');gr.addColorStop(1,'#fff0');x.fillStyle=gr;x.fillRect(0,0,64,64);
+ const map=new T.CanvasTexture(dot),g=new T.Group();g.position.copy(P3(640,390));s.add(g);
+ const cloud=(n,fn,size,op)=>{const pos=[],col=[];for(let i=0;i<n;i++){const [v,c]=fn(i,n);pos.push(v.x,v.y,v.z);col.push(c.r,c.g,c.b)}
+  const q=new T.BufferGeometry();q.setAttribute('position',new T.Float32BufferAttribute(pos,3));q.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  const pts=new T.Points(q,new T.PointsMaterial({size,map,vertexColors:true,transparent:true,opacity:op,depthWrite:false,blending:T.AdditiveBlending}));g.add(pts);return pts};
+ const ice=new T.Color('#4db8ff'),coral=new T.Color('#ff7a5c');
+ const core=cloud(14000,(i,n)=>{const y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),a=i*2.39996,v=new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
+  const w=Math.sin(v.x*4+v.y*3)*Math.sin(v.z*5-v.y*2),R=1.48+w*.26;const c=ice.clone().lerp(coral,Math.max(0,Math.min(1,w*2.2+v.x*.75)));return[v.multiplyScalar(R),c]},.042,1);
+ const belt=cloud(3500,(i)=>{const a=i*2.39996,h=Math.sin(i*91.7),R=1.93+Math.abs(Math.sin(i*13.3))**2*.16;return[new T.Vector3(Math.cos(a)*R,h*h*h*.05,Math.sin(a)*R),ice]},.022,.7);
+ belt.rotation.set(.38,0,-.22);
+ cloud(500,(i)=>[new T.Vector3(Math.sin(i*12.9)*5,Math.sin(i*78.2)*3,Math.sin(i*37.7)*2-2),ice],.025,.45);
+ return t=>{core.rotation.set(.2,t*.12,.1);belt.rotation.y=t*.2}});
+
+/* I : orbites */
+view('i','#cdbba4',[['#fff4e2',4,-5,5,3,5,3],['#e2764a',2.5,6,-1,2,4,5],['#ffffff',5,3,4,5,1.5,1.5],['#7a5a3c',1,0,-6,0,9,9],['#f4e3cc',1.5,0,0,8,10,6]],(s,cam)=>{
+ const c=P3(590,360),g=new T.Group();g.position.copy(c);s.add(g);
+ add(g,new T.SphereGeometry(.82,96,64),mat({color:'#e8d5bd',metalness:1,roughness:.12,clearcoat:1}));
+ add(g,new T.SphereGeometry(.98,96,64),mat({color:'#ffffff',metalness:.1,roughness:0,transparent:true,opacity:.16,clearcoat:1,iridescence:.5}));
+ const items=[['Xcode','3,1 Go',.46,-1.62,.1,'#c4532d'],['Navigateur','2,4 Go',.38,1.55,.62,'#d8a066'],['Simulateur','1,6 Go',.3,1.42,-.82,'#9b7a55'],['Messagerie','0,8 Go',.21,-1.3,-1.02,'#efe0c8'],['Musique','0,4 Go',.15,.25,1.42,'#c4532d'],['Système','0,3 Go',.12,.2,-1.18,'#6d5646']];
+ [1.55,1.95,2.35].forEach((r,i)=>{const o=add(g,new T.TorusGeometry(r,.004,8,240),new T.MeshBasicMaterial({color:'#8a5a38',transparent:true,opacity:.35}));o.rotation.x=1.22;o.rotation.y=(i-1)*.14});
+ const orbs=items.map(([n,m,r,x,y,col])=>{const o=add(g,new T.SphereGeometry(r,64,48),mat({color:col,metalness:.85,roughness:.2,clearcoat:1}),x,y,.35);
+  const v=new T.Vector3(x,y,.35).add(c).project(cam),px=(v.x+1)*640,py=(1-v.y)*400;
+  document.getElementById('labels').insertAdjacentHTML('beforeend',`<div class="abs" style="left:${px-70}px;width:140px;top:${py+r*U+8}px;text-align:center;font-size:13px;line-height:1.3"><b style="font-weight:600">${n}</b><br><span class="s">${m}</span></div>`);return[o,y]});
+ return t=>orbs.forEach(([o,y],i)=>o.position.y=y+Math.sin(t*.8+i*2)*.025)});
+
+const seen=new Set(),io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?seen.add(e.target):seen.delete(e.target)));
+views.forEach(v=>io.observe(v.c));
+window.ready3d=views.length;
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)(function loop(ms){views.forEach(v=>{if(seen.has(v.c)){v.tick(ms/1000);v.r.render(v.s,v.cam)}});requestAnimationFrame(loop)})(1600);
+</script>
+</body></html>
