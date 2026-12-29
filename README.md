@@ -2,6 +2,8 @@
 
 Votre Mac, en orbite. Une app de monitoring pour macOS, native et 100 % locale.
 
+C'est un projet personnel, partagé tel quel.
+
 - **Barre des menus** : processeur et mémoire en permanence, panneau au clic.
 - **Panneau de bureau** : posé sur le fond d'écran, en grand ou en compact.
 - **Fenêtre 3D** : on voyage entre le système (les apps en orbite), la puce, la mémoire, le stockage et l'énergie.
@@ -18,7 +20,7 @@ Votre Mac, en orbite. Une app de monitoring pour macOS, native et 100 % locale.
 ### Étapes
 
 1. Ouvrez l'app **Terminal**.
-2. Récupérez le code (le dépôt étant privé, il faut être connecté à un compte GitHub qui y a accès, par exemple avec `gh auth login`) :
+2. Récupérez le code :
 
    ```bash
    git clone https://github.com/JustJ3527/Thrust.git
