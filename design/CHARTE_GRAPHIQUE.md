@@ -33,7 +33,7 @@ La couleur ne porte jamais seule une information : une valeur ou un libellé l'a
 Les deux polices seront embarquées dans l'app : aucun chargement depuis le réseau.
 
 ## Surfaces
-- Verre : dégradé blanc translucide, flou de 26 px, bord fin, reflet en haut.
+- Verre : dégradé blanc translucide, bord fin, reflet en haut, ombre douce. Pas de flou d’arrière-plan dans l’app : au-dessus de la 3D, il coûtait trop de processeur.
 - Rayon : 28 px pour les cartes, pilule pour les boutons et la navigation.
 - Grain en superposition sur toute la fenêtre.
 
@@ -54,3 +54,4 @@ Les deux polices seront embarquées dans l'app : aucun chargement depuis le rés
 - Navigation : clic, glisser pour tourner, pincer pour zoomer, flèches, Échap.
 - « Réduire les animations » de macOS : transitions instantanées.
 - Fenêtre cachée : tout est figé.
+- 30 images par seconde pendant la manipulation, 15 au repos.

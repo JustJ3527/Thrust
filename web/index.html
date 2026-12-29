@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Thrust</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="stage">
+  <div class="bg l"></div><div class="bg d"></div>
+  <canvas id="gl" aria-label="Système 3D de votre Mac"></canvas>
+  <div id="labels"></div>
+  <div class="top"><nav class="crumb" id="crumb" aria-label="Fil d’Ariane"></nav></div>
+  <header id="head"></header>
+  <aside id="panel"></aside>
+  <div class="hint" id="hint"></div>
+  <nav class="dock" id="dock" aria-label="Mondes"></nav>
+  <div id="overlay"></div>
+  <div id="toast" role="status" hidden></div>
+  <div class="grain"></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -40,6 +40,8 @@ Notifications locales, seuils réglables : disque presque plein, mémoire satur�
 ## Limites connues
 - Pas de moyen fiable de mesurer le GPU par application : mesure globale seulement.
 - Certaines informations sur les processus système peuvent être inaccessibles sans droits administrateur.
+- Le GPU n’a qu’une mesure globale, sans détail par cœur.
+- Mesuré en V1 : au repos avec le panneau, 0,9 % de CPU et 21 Mo. Fenêtre ouverte, environ un quart d’un cœur et 300 Mo, processus WebKit compris.
 
 ## Design
 Direction « Orbites » : voir la [charte graphique](design/CHARTE_GRAPHIQUE.md).

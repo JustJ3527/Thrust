@@ -70,8 +70,22 @@ public final class ProcessSampler {
         return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""
     }
 
+    /// Nom lisible d'un exécutable : certains s'appellent d'après leur version.
+    static func displayName(_ path: String) -> String {
+        let file = (path as NSString).lastPathComponent
+        if file.hasPrefix("com.apple.WebKit") { return "Pages web (WebKit)" }
+        if !file.isEmpty, file.allSatisfy({ $0.isNumber || $0 == "." }) {
+            var parent = (path as NSString).deletingLastPathComponent
+            while (parent as NSString).lastPathComponent == "versions" {
+                parent = (parent as NSString).deletingLastPathComponent
+            }
+            return (parent as NSString).lastPathComponent
+        }
+        return file
+    }
+
     static func name(of pid: Int32, path: String) -> String {
-        if !path.isEmpty { return (path as NSString).lastPathComponent }
+        if !path.isEmpty { return displayName(path) }
         var buffer = [CChar](repeating: 0, count: 256)
         proc_name(pid, &buffer, UInt32(buffer.count))
         return String(cString: buffer)
@@ -97,7 +111,7 @@ public final class ProcessSampler {
             guard fields.count == 5, let pid = Int32(fields[0]), let uid = UInt32(fields[1]),
                   let kilobytes = UInt64(fields[2]), let cpu = Double(fields[3]) else { return nil }
             let path = fields[4].trimmingCharacters(in: .whitespaces)
-            return ProcessEntry(pid: pid, uid: uid, name: (path as NSString).lastPathComponent, path: path,
+            return ProcessEntry(pid: pid, uid: uid, name: displayName(path), path: path,
                                 memory: kilobytes * 1024, cpu: cpu, startTime: 0)
         }
     }
@@ -143,5 +157,16 @@ public final class ProcessSampler {
             sorted.processes.sort { $0.memory > $1.memory }
             return sorted
         }.sorted { $0.memory > $1.memory }
+    }
+}
+
+extension ProcessSampler {
+    /// Vrai si le processus listé est toujours celui qui porte ce numéro.
+    public static func isSameProcess(_ entry: ProcessEntry) -> Bool {
+        guard entry.pid > 1, entry.startTime > 0 else { return false }
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(entry.pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return false }
+        return info.pbi_start_tvsec == entry.startTime && info.pbi_uid == getuid()
     }
 }

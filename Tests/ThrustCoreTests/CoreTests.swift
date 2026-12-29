@@ -92,3 +92,51 @@ private func entry(_ pid: Int32, _ path: String, uid: UInt32 = 501, memory: UInt
     #expect(SystemSampler.rate(10, 100, 2) == 0)
     #expect(SystemSampler.rate(10, nil, 2) == 0)
 }
+
+@Test func versionNamedExecutablesTakeTheirFolderName() {
+    #expect(ProcessSampler.displayName("/Users/a/.local/share/claude/versions/2.1.358") == "claude")
+    #expect(ProcessSampler.displayName("/System/X/com.apple.WebKit.WebContent") == "Pages web (WebKit)")
+    #expect(ProcessSampler.displayName("/usr/local/bin/node") == "node")
+}
+
+/// Lance un vrai processus et vérifie que l'action le quitte, lui et lui seul.
+@Test func quitStopsOnlyTheMatchingProcess() throws {
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    task.arguments = ["30"]
+    try task.run()
+    defer { if task.isRunning { task.terminate() } }
+    Thread.sleep(forTimeInterval: 0.3)
+
+    let found = ProcessSampler().sample().flatMap(\.processes).first { $0.pid == task.processIdentifier }
+    var target = try #require(found)
+    var group = AppGroup(id: "t", name: "sleep", bundlePath: nil, memory: 0, cpu: 0,
+                         processes: [target], startTime: target.startTime, isProtected: true)
+    #expect(AppControl.quit(group, force: false).contains("protégé"))
+    #expect(task.isRunning)
+
+    // Même numéro mais autre heure de lancement : ce n'est plus le même processus.
+    target.startTime -= 100
+    group.isProtected = false
+    group.processes = [target]
+    _ = AppControl.quit(group, force: false)
+    Thread.sleep(forTimeInterval: 0.3)
+    #expect(task.isRunning)
+
+    group.processes = [try #require(found)]
+    _ = AppControl.quit(group, force: false)
+    task.waitUntilExit()
+    #expect(task.terminationReason == .uncaughtSignal)
+}
+
+@Test func scannerSortsAFakeHomeIntoCategories() throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: home) }
+    for (folder, size) in [("Developer/app", 300_000), ("Pictures", 200_000), ("Documents", 100_000)] {
+        let directory = home.appendingPathComponent(folder)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(count: size).write(to: directory.appendingPathComponent("file"))
+    }
+    #expect(StorageScanner.size(of: home.path) >= 600_000)
+    #expect(StorageScanner.size(of: home.appendingPathComponent("nothing").path) == 0)
+}

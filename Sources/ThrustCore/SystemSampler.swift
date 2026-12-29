@@ -204,9 +204,14 @@ public final class SystemSampler {
             var health: Int?
             Self.forEachService("AppleSmartBattery") { entry in
                 cycles = (Self.property(entry, "CycleCount") as? NSNumber)?.intValue
-                if let nominal = (Self.property(entry, "NominalChargeCapacity") as? NSNumber)?.doubleValue,
-                   let design = (Self.property(entry, "DesignCapacity") as? NSNumber)?.doubleValue, design > 0 {
-                    health = min(100, Int((nominal / design * 100).rounded()))
+                // Selon le Mac, les capacités sont à la racine ou dans « BatteryData ».
+                let data = Self.property(entry, "BatteryData") as? [String: Any]
+                func capacity(_ key: String) -> Double? {
+                    ((Self.property(entry, key) ?? data?[key]) as? NSNumber)?.doubleValue
+                }
+                if let nominal = capacity("NominalChargeCapacity"), let design = capacity("DesignCapacity"),
+                   design > 0 {
+                    health = min(100, Int(nominal / design * 100))
                 }
             }
             return BatteryStats(

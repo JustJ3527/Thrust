@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>fr.thrust.app</string>
+  <key>CFBundleName</key><string>Thrust</string>
+  <key>CFBundleDisplayName</key><string>Thrust</string>
+  <key>CFBundleExecutable</key><string>Thrust</string>
+  <key>CFBundleIconFile</key><string>Thrust</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleDevelopmentRegion</key><string>fr</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSDesktopFolderUsageDescription</key><string>Thrust mesure la taille de ce dossier pour l’analyse du stockage. Rien n’est lu ni envoyé.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Thrust mesure la taille de ce dossier pour l’analyse du stockage. Rien n’est lu ni envoyé.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Thrust mesure la taille de ce dossier pour l’analyse du stockage. Rien n’est lu ni envoyé.</string>
+</dict>
+</plist>
