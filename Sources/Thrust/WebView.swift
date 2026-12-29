@@ -78,6 +78,7 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             call("window.thrust.toast(text)", ["text": AppControl.quit(group, force: body["force"] as? Bool ?? false)])
             model.refreshNow()
         case "quitApp": NSApp.terminate(nil)
+        case "removeFanHelper": model.fan.uninstall()
         case "fan":
             if body["mode"] as? String == "manual", let rpm = (body["rpm"] as? NSNumber)?.doubleValue, rpm.isFinite {
                 model.fan.setManual(rpm)

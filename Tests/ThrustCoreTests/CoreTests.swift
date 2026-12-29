@@ -180,3 +180,10 @@ private func entry(_ pid: Int32, _ path: String, uid: UInt32 = 501, memory: UInt
     #expect(FanCommand(line: "set 1 2") == nil)
     #expect(FanCommand(line: "rm -rf /") == nil)
 }
+
+@Test func helperIsReinstalledOnlyWhenItDiffers() {
+    let installed = FanHelper.configuration(user: 501)
+    #expect(FanHelper.isCurrent(installed, user: 501))
+    #expect(!FanHelper.isCurrent(installed, user: 502))
+    #expect(!FanHelper.isCurrent(nil, user: 501))
+}

@@ -53,7 +53,7 @@ git pull && ./scripts/build.sh --install
 
 ### Désinstaller
 
-Désactivez « Ouvrir au démarrage », quittez Thrust, puis supprimez `/Applications/Thrust.app`. Pour effacer aussi l'historique et les réglages :
+Retirez l'assistant ventilateur et désactivez « Ouvrir au démarrage » dans les réglages, quittez Thrust, puis supprimez `/Applications/Thrust.app`. Pour effacer aussi l'historique et les réglages :
 
 ```bash
 rm -rf ~/Library/Application\ Support/Thrust
@@ -71,7 +71,9 @@ Ouvrir Thrust affiche la fenêtre. La fermer (croix rouge ou `⌘W`) retire l'ic
 
 ### Ventilateurs
 
-Dans **Thermique**, passez de **Auto** à **Manuel**. macOS demande votre mot de passe administrateur, une fois par lancement de Thrust : un assistant (`thrust-fan`) démarre alors avec ces droits. Rien n'est installé dans le système.
+Dans **Thermique**, passez de **Auto** à **Manuel**. La première fois, macOS demande votre mot de passe administrateur pour installer un assistant ; il ne sera plus demandé ensuite (sauf si une mise à jour de Thrust change l'assistant).
+
+L'assistant est placé dans `/Library/PrivilegedHelperTools`, ne démarre que lorsque Thrust s'en sert et n'accepte que votre compte. Tout programme lancé sous votre compte pourrait toutefois lui parler, dans les mêmes limites que Thrust. Pour le retirer : **Réglages → Retirer l'assistant ventilateur**.
 
 La vitesse reste entre le minimum et le maximum du ventilateur. Il revient en automatique quand vous choisissez « Auto », quand Thrust se ferme ou plante, ou si le processeur atteint 95 °C. Une vitesse basse refroidit moins que le mode automatique sous forte charge.
 
@@ -102,7 +104,7 @@ swift run thrust-probe     # mesures dans le terminal
 |---|---|
 | `Sources/ThrustCore` | mesures, processus, analyse du disque, alertes |
 | `Sources/Thrust` | barre des menus, panneau, fenêtre |
-| `Sources/thrust-fan` | assistant administrateur du réglage des ventilateurs |
+| `Sources/thrust-fan` | assistant administrateur installé à la demande |
 | `web` | scène 3D et interface de la fenêtre |
 | `design` | charte graphique et maquettes |
 

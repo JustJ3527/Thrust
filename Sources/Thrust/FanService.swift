@@ -13,28 +13,33 @@ final class FanService {
     private(set) var state = State.auto { didSet { if state != oldValue { keepAwake(); onChange() } } }
     private(set) var message = ""
 
-    private let path: String
     private let onChange: () -> Void
-    private var listener: Int32 = -1
     private var channel: Int32 = -1
-    private var accepting: DispatchSourceRead?
     private var reading: DispatchSourceRead?
     private var heartbeat: Timer?
     private var activity: NSObjectProtocol?
+    private var installing = false
     private var pending = ""
 
-    init(folder: URL, onChange: @escaping () -> Void) {
-        path = folder.appendingPathComponent("fan.sock").path
+    init(onChange: @escaping () -> Void) {
         self.onChange = onChange
         signal(SIGPIPE, SIG_IGN)
     }
 
+    var isInstalled: Bool { FileManager.default.fileExists(atPath: FanHelper.plist) }
+
+    private var isCurrent: Bool {
+        FanHelper.isCurrent(NSDictionary(contentsOfFile: FanHelper.plist) as? [String: Any], user: getuid())
+    }
+
     var summary: [String: Any] {
+        var result: [String: Any] = ["state": "auto", "target": 0, "message": message, "installed": isInstalled]
         switch state {
-        case .auto: ["state": "auto", "target": 0, "message": message]
-        case .starting(let rpm): ["state": "starting", "target": rpm, "message": message]
-        case .manual(let rpm): ["state": "manual", "target": rpm, "message": message]
+        case .auto: break
+        case .starting(let rpm): result["state"] = "starting"; result["target"] = rpm
+        case .manual(let rpm): result["state"] = "manual"; result["target"] = rpm
         }
+        return result
     }
 
     func setManual(_ rpm: Double) {
@@ -42,12 +47,13 @@ final class FanService {
         if channel >= 0 {
             if case .starting = state { state = .starting(rpm) }
             send(.manual(rpm))
-        } else if case .starting = state {
-            state = .starting(rpm)
-        } else {
-            state = .starting(rpm)
-            launchHelper()
+            return
         }
+        state = .starting(rpm)
+        guard !installing else { return }
+        // Déjà installé : aucun mot de passe.
+        if isCurrent, connectHelper() { return }
+        install()
     }
 
     func setAuto() {
@@ -57,12 +63,20 @@ final class FanService {
         onChange()
     }
 
-    /// Fermer le canal suffit : l'assistant remet les ventilateurs en automatique et s'arrête.
+    /// Fermer le canal suffit : l'assistant remet les ventilateurs en automatique.
     func shutdown() {
         send(.auto)
         disconnect()
-        stopListening()
         state = .auto
+    }
+
+    /// Retire l'assistant du Mac (demande le mot de passe).
+    func uninstall() {
+        shutdown()
+        runAsAdministrator(FanHelper.binary, "--uninstall",
+                           prompt: "Thrust veut retirer son assistant de ventilateur.") { [weak self] _ in
+            self?.onChange()
+        }
     }
 
     private func fail(_ text: String) {
@@ -71,67 +85,68 @@ final class FanService {
         onChange()
     }
 
-    private func launchHelper() {
+    private func install() {
         guard let helper = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("thrust-fan"),
-              FileManager.default.isExecutableFile(atPath: helper.path), listen() else {
+              FileManager.default.isExecutableFile(atPath: helper.path) else {
             fail("Réglage indisponible : assistant introuvable.")
             return
         }
-        // Les chemins sont passés en arguments puis protégés par AppleScript : rien n'est interprété.
+        installing = true
+        runAsAdministrator(helper.path, "--install",
+                           prompt: "Thrust installe son assistant de ventilateur. Ce mot de passe n’est demandé qu’une fois.") { [weak self] succeeded in
+            guard let self else { return }
+            installing = false
+            guard succeeded else { return fail("Autorisation refusée : le ventilateur reste en automatique.") }
+            // « Auto » a pu être choisi pendant la saisie du mot de passe.
+            guard state != .auto else { return onChange() }
+            connectAfterInstall(attempts: 40)
+        }
+    }
+
+    /// Juste après l'installation, launchd met un moment à créer le canal.
+    private func connectAfterInstall(attempts: Int) {
+        guard state != .auto, channel < 0 else { return onChange() }
+        if connectHelper() { return }
+        guard attempts > 0 else { return fail("L’assistant ne répond pas : le ventilateur reste en automatique.") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.connectAfterInstall(attempts: attempts - 1)
+        }
+    }
+
+    private func runAsAdministrator(_ program: String, _ option: String, prompt: String,
+                                    then: @escaping (Bool) -> Void) {
+        // Les valeurs sont passées en arguments puis protégées par AppleScript : rien n'est interprété.
         let script = """
         on run argv
         do shell script (quoted form of item 1 of argv) & " " & (quoted form of item 2 of argv) & " " & \
-        (quoted form of item 3 of argv) & " >/dev/null 2>&1 &" with prompt "Thrust veut régler le ventilateur." \
-        with administrator privileges
+        (quoted form of item 3 of argv) with prompt (item 4 of argv) with administrator privileges
         end run
         """
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script, helper.path, path, String(getuid())]
+        process.arguments = ["-e", script, program, option, String(getuid()), prompt]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        process.terminationHandler = { [weak self] process in
-            guard process.terminationStatus != 0 else { return }
-            DispatchQueue.main.async {
-                self?.stopListening()
-                self?.fail("Autorisation refusée : le ventilateur reste en automatique.")
-            }
+        process.terminationHandler = { process in
+            DispatchQueue.main.async { then(process.terminationStatus == 0) }
         }
-        do { try process.run() } catch { fail("Réglage indisponible sur ce Mac.") }
+        do { try process.run() } catch { then(false) }
     }
 
-    private func listen() -> Bool {
-        stopListening()
+    /// Ouvre le canal de l'assistant ; launchd le démarre au besoin.
+    private func connectHelper() -> Bool {
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { return false }
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
-        unlink(path)
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: Array(FanHelper.socket.utf8)) }
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
-        guard bound == 0, chmod(path, 0o600) == 0, Darwin.listen(descriptor, 1) == 0 else {
+        var user = uid_t.max, group = gid_t.max
+        guard connected == 0, getpeereid(descriptor, &user, &group) == 0, user == 0 else {
             close(descriptor)
             return false
         }
-        listener = descriptor
-        let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: .main)
-        source.setEventHandler { [weak self] in self?.connectHelper() }
-        source.setCancelHandler { close(descriptor) }
-        source.resume()
-        accepting = source
-        return true
-    }
-
-    private func connectHelper() {
-        let descriptor = accept(listener, nil, nil)
-        guard descriptor >= 0 else { return }
-        var user = uid_t.max, group = gid_t.max
-        // Seul l'assistant, lancé en administrateur, est écouté.
-        guard getpeereid(descriptor, &user, &group) == 0, user == 0 else { close(descriptor); return }
-        stopListening()
         channel = descriptor
         let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: .main)
         source.setEventHandler { [weak self] in self?.receive() }
@@ -140,6 +155,7 @@ final class FanService {
         reading = source
         heartbeat = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.send(.ping) }
         if case .starting(let rpm) = state { send(.manual(rpm)) }
+        return true
     }
 
     private func receive() {
@@ -177,14 +193,6 @@ final class FanService {
         reading = nil
         channel = -1
         pending = ""
-    }
-
-    private func stopListening() {
-        guard listener >= 0 else { return }
-        accepting?.cancel()
-        accepting = nil
-        listener = -1
-        unlink(path)
     }
 
     /// Sans cela, macOS peut endormir l'app et l'assistant la croirait partie.

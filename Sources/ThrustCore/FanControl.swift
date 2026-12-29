@@ -25,6 +25,32 @@ public enum FanCommand: Equatable {
     }
 }
 
+/// L'assistant installé sur le Mac : ses emplacements, partagés avec l'app.
+public enum FanHelper {
+    /// À augmenter quand son comportement change : l'app propose alors de le réinstaller.
+    public static let version = "2"
+    public static let label = "fr.thrust.fan"
+    public static let binary = "/Library/PrivilegedHelperTools/fr.thrust.fan"
+    public static let plist = "/Library/LaunchDaemons/fr.thrust.fan.plist"
+    public static let socket = "/var/run/fr.thrust.fan.sock"
+
+    /// Description pour launchd : démarrage à la demande, canal réservé à un seul utilisateur.
+    public static func configuration(user: uid_t) -> [String: Any] {
+        [
+            "Label": label,
+            "ProgramArguments": [binary, "--serve", String(user), version],
+            "Sockets": ["Listener": ["SockPathName": socket, "SockPathMode": 0o600, "SockPathOwner": Int(user)]],
+            // Relancé seulement après un plantage, pour rendre les ventilateurs à macOS.
+            "KeepAlive": ["SuccessfulExit": false],
+        ]
+    }
+
+    /// Vrai si l'assistant présent sur le Mac est celui qu'attend cette version, pour cet utilisateur.
+    public static func isCurrent(_ configuration: [String: Any]?, user: uid_t) -> Bool {
+        configuration?["ProgramArguments"] as? [String] == [binary, "--serve", String(user), version]
+    }
+}
+
 /// Règle les ventilateurs. Les écritures n'aboutissent qu'avec les droits administrateur.
 public final class FanController {
     /// Au-delà, Thrust rend toujours la main à macOS.
@@ -57,14 +83,14 @@ public final class FanController {
     /// Vrai tant que tous les ventilateurs obéissent à Thrust.
     public var isManual: Bool { (0..<count).allSatisfy { smc.value(modeKey($0)) == 1 } }
 
-    public func setManual(_ rpm: Double) -> Bool {
+    public func setManual(_ rpm: Double, timeout: TimeInterval = 40) -> Bool {
         for fan in 0..<count {
             let mode = modeKey(fan)
             if smc.value(mode) != 1, !smc.write(mode, 1) {
                 // Puces M3 et M4 : macOS garde la main tant que « Ftst » n'est pas levé,
-                // puis met quelques secondes à la céder.
+                // puis met de 5 à plus de 12 secondes à la céder.
                 guard smc.write("Ftst", 1) else { return false }
-                let limit = Date().addingTimeInterval(10)
+                let limit = Date().addingTimeInterval(timeout)
                 while !smc.write(mode, 1) {
                     if Date() > limit { return false }
                     Thread.sleep(forTimeInterval: 0.2)
@@ -80,6 +106,12 @@ public final class FanController {
     public func restoreAuto() {
         for fan in 0..<count { _ = smc.write(modeKey(fan), 0) }
         // Toujours relâcher « Ftst » : sinon macOS reste bridé dans sa gestion thermique.
-        if smc.value("Ftst") != nil { _ = smc.write("Ftst", 0) }
+        guard smc.value("Ftst") != nil else { return }
+        _ = smc.write("Ftst", 0)
+        // La libération met un instant à prendre effet : on vérifie, et on insiste au besoin.
+        for _ in 0..<15 where smc.value("Ftst") != 0 {
+            Thread.sleep(forTimeInterval: 0.2)
+            _ = smc.write("Ftst", 0)
+        }
     }
 }

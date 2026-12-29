@@ -184,8 +184,8 @@ function updateFan(fan) {
   $('#fanManual').hidden = !manual;
   const range = $('#fanRange');
   if (manual && document.activeElement !== range) { range.value = c.target; progress(range); $('#fanTarget').textContent = num(c.target) + ' demandés'; }
-  $('#fanNote').textContent = c.state === 'starting' ? 'macOS demande votre mot de passe, puis cède la main en quelques secondes…'
-    : c.message || (manual ? 'Retour en automatique quand vous quittez Thrust, ou au-delà de 95 °C.' : 'macOS règle la vitesse. Le mode manuel demande votre mot de passe.');
+  $('#fanNote').textContent = c.state === 'starting' ? (c.installed ? 'macOS cède la main en 5 à 15 secondes…' : 'Saisissez votre mot de passe pour installer l’assistant, une seule fois.')
+    : c.message || (manual ? 'Retour en automatique quand vous quittez Thrust, ou au-delà de 95 °C.' : c.installed ? 'macOS règle la vitesse.' : 'macOS règle la vitesse. La première fois, le mode manuel demande votre mot de passe.');
 }
 // Vitesse proposée en passant en manuel : jamais moins que la vitesse actuelle.
 function setFan(mode, rpm) {
@@ -224,7 +224,7 @@ function updateSheet() {
     }
     const p = state.settings;
     const toggle = (key, label) => `<label class="row sp" style="padding:8px 0"><span>${label}</span><input type="checkbox" data-pref="${key}"></label>`;
-    live('prefs', `<div class="k" style="margin:12px 0 8px">Apparence</div><div class="seg" id="themes">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, n]) => `<button data-theme="${v}">${n}</button>`).join('')}</div><div class="k" style="margin:20px 0 4px">Bureau</div>${toggle('showPanel', 'Panneau sur le bureau')}${toggle('compactPanel', 'Format compact')}${toggle('launchAtLogin', 'Ouvrir au démarrage')}<div class="k" style="margin:20px 0 6px">Dernières alertes</div>${state.alerts.slice(0, 4).map(a => `<div style="padding:6px 0"><div>${esc(a.title)}</div><div class="s">${new Date(a.date).toLocaleString('fr-FR', {weekday: 'long', hour: '2-digit', minute: '2-digit'})}</div></div>`).join('') || '<div class="s">Aucune pour le moment.</div>'}<button class="btn q" data-do="quitApp" style="margin-top:20px">Quitter Thrust</button><div class="s" style="margin-top:6px">Fermer la fenêtre laisse Thrust dans la barre des menus.</div>`);
+    live('prefs', `<div class="k" style="margin:12px 0 8px">Apparence</div><div class="seg" id="themes">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, n]) => `<button data-theme="${v}">${n}</button>`).join('')}</div><div class="k" style="margin:20px 0 4px">Bureau</div>${toggle('showPanel', 'Panneau sur le bureau')}${toggle('compactPanel', 'Format compact')}${toggle('launchAtLogin', 'Ouvrir au démarrage')}<div class="k" style="margin:20px 0 6px">Dernières alertes</div>${state.alerts.slice(0, 4).map(a => `<div style="padding:6px 0"><div>${esc(a.title)}</div><div class="s">${new Date(a.date).toLocaleString('fr-FR', {weekday: 'long', hour: '2-digit', minute: '2-digit'})}</div></div>`).join('') || '<div class="s">Aucune pour le moment.</div>'}${state.fanControl.installed ? '<button class="btn q" data-do="removeFanHelper" style="margin-top:20px;margin-right:8px">Retirer l’assistant ventilateur</button>' : ''}<button class="btn q" data-do="quitApp" style="margin-top:20px">Quitter Thrust</button><div class="s" style="margin-top:6px">Fermer la fenêtre laisse Thrust dans la barre des menus.</div>`);
     for (const box of $('#prefs').querySelectorAll('[data-pref]')) box.checked = !!p[box.dataset.pref];
     choose($('#themes'), 'theme', p.theme);
   }
@@ -327,7 +327,7 @@ stage.addEventListener('click', e => {
   else if (d.fan) { if ((d.fan === 'manual') !== (state.fanControl.state !== 'auto')) setFan(d.fan); }
   else if (d.do === 'cancel') $('#confirm').remove();
   else if (d.do === 'confirm') { const c = $('#confirm'); send({type: 'quit', id: c.dataset.id, force: !!c.dataset.force}); c.remove(); }
-  else if (d.do === 'scan' || d.do === 'stopScan' || d.do === 'quitApp') send({type: d.do});
+  else if (d.do === 'scan' || d.do === 'stopScan' || d.do === 'quitApp' || d.do === 'removeFanHelper') send({type: d.do});
   else if (d.do === 'clean') { clean = !clean; hiDisk = null; world.highlight({disk: null}); world.setClean(clean); updatePanel(); }
   else if (d.mem !== undefined) { hiMem = hiMem === +d.mem ? -1 : +d.mem; world.highlight({mem: hiMem}); updatePanel(); }
   else if (d.disk) { hiDisk = hiDisk === d.disk ? null : d.disk; world.highlight({disk: hiDisk}); updatePanel(); }
