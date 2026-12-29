@@ -1,0 +1,94 @@
+import Foundation
+import Testing
+@testable import ThrustCore
+
+private func snapshot(free: UInt64 = 100_000_000_000, pressure: MemoryPressure = .normal,
+                      cpu: Double = 10, battery: BatteryStats? = nil) -> SystemSnapshot {
+    SystemSnapshot(
+        chip: "Apple M4",
+        cpu: CPUStats(performance: [], efficiency: [], user: cpu, system: 0),
+        memory: MemoryStats(total: 16, app: 4, wired: 2, compressed: 1, swapUsed: 0, pressure: pressure),
+        disk: DiskStats(name: "HD", total: 500_000_000_000, free: free, readPerSecond: 0, writePerSecond: 0),
+        gpu: GPUStats(usage: 0, memory: 0, cores: 10),
+        network: NetworkStats(inPerSecond: 0, outPerSecond: 0),
+        battery: battery)
+}
+
+private func entry(_ pid: Int32, _ path: String, uid: UInt32 = 501, memory: UInt64 = 100) -> ProcessEntry {
+    ProcessEntry(pid: pid, uid: uid, name: (path as NSString).lastPathComponent, path: path,
+                 memory: memory, cpu: 1, startTime: 10)
+}
+
+@Test func helpersAreGroupedWithTheirApp() {
+    let groups = ProcessSampler.group([
+        entry(10, "/Applications/Xcode.app/Contents/MacOS/Xcode", memory: 500),
+        entry(11, "/Applications/Xcode.app/Contents/Helpers/Index.app/Contents/MacOS/Index", memory: 300),
+        entry(12, "/usr/local/bin/node", memory: 100),
+    ], me: 501)
+    #expect(groups.map(\.name) == ["Xcode", "node"])
+    #expect(groups[0].memory == 800)
+    #expect(groups[0].processes.count == 2)
+    #expect(!groups[0].isProtected)
+}
+
+@Test func systemAndForeignProcessesAreProtected() {
+    #expect(ProcessSampler.isProtected(entry(1, "/sbin/launchd", uid: 0), me: 501))
+    #expect(ProcessSampler.isProtected(entry(20, "/Applications/A.app/Contents/MacOS/A", uid: 0), me: 501))
+    #expect(ProcessSampler.isProtected(entry(21, "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"), me: 501))
+    #expect(ProcessSampler.isProtected(entry(22, "/usr/libexec/something"), me: 501))
+    #expect(!ProcessSampler.isProtected(entry(23, "/System/Applications/Music.app/Contents/MacOS/Music"), me: 501))
+}
+
+@Test func psOutputKeepsPathsWithSpaces() {
+    let entries = ProcessSampler.parsePS("  88   88 204800  3.5 /System/Library/My Service/Window Server\nbad line\n")
+    #expect(entries.count == 1)
+    #expect(entries[0].name == "Window Server")
+    #expect(entries[0].memory == 204800 * 1024)
+}
+
+@Test func diskAlertRespectsCooldown() {
+    var engine = AlertEngine()
+    let start = Date()
+    let low = snapshot(free: 10_000_000_000)
+    #expect(engine.evaluate(low, apps: [], rules: [:], now: start).map(\.kind) == [.disk])
+    #expect(engine.evaluate(low, apps: [], rules: [:], now: start + 60).isEmpty)
+    #expect(engine.evaluate(low, apps: [], rules: [:], now: start + 3601).count == 1)
+}
+
+@Test func cpuAlertNeedsFiveContinuousMinutes() {
+    var engine = AlertEngine()
+    let start = Date()
+    let busy = snapshot(cpu: 97)
+    #expect(engine.evaluate(busy, apps: [], rules: [:], now: start).isEmpty)
+    #expect(engine.evaluate(snapshot(), apps: [], rules: [:], now: start + 200).isEmpty)
+    #expect(engine.evaluate(busy, apps: [], rules: [:], now: start + 400).isEmpty)
+    #expect(engine.evaluate(busy, apps: [], rules: [:], now: start + 701).map(\.kind) == [.cpu])
+}
+
+@Test func disabledRuleStaysSilent() {
+    var engine = AlertEngine()
+    let rules: [AlertKind: AlertRule] = [.disk: AlertRule(enabled: false, threshold: 30)]
+    #expect(engine.evaluate(snapshot(free: 1), apps: [], rules: rules).isEmpty)
+}
+
+@Test func categoriesNeverExceedUsedSpace() {
+    let report = StorageScanner.report(totals: ["dev": 80, "photos": 40], used: 100, folders: [],
+                                       reclaimable: 500, unreadable: [])
+    #expect(report.categories.reduce(0) { $0 + $1.bytes } <= 100)
+    #expect(report.reclaimable == 100)
+}
+
+@Test func historyKeepsOnePointPerMinuteForADay() {
+    var history = History()
+    let start = Date()
+    for offset in [0.0, 10, 61, 90_000] {
+        history.add(HistoryPoint(date: start + offset, cpu: 1, memory: 1, battery: nil))
+    }
+    #expect(history.points.count == 1)
+}
+
+@Test func ratesIgnoreCounterResets() {
+    #expect(SystemSampler.rate(200, 100, 2) == 50)
+    #expect(SystemSampler.rate(10, 100, 2) == 0)
+    #expect(SystemSampler.rate(10, nil, 2) == 0)
+}
