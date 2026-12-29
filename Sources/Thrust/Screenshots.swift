@@ -13,9 +13,11 @@ enum Screenshots {
         window.setContentSize(NSSize(width: 1280, height: 800))
         // Une fenêtre recouverte suspend l’animation : on la garde au premier plan.
         window.level = .floating
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         Task { @MainActor in
             func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
             func shot(_ name: String) async {
+                if !window.occlusionState.contains(.visible) { print("MASQUÉE:", name) }
                 guard let image = try? await web.view.takeSnapshot(configuration: nil) else { return }
                 write(image, out.appendingPathComponent("\(name).png"))
             }
@@ -34,7 +36,7 @@ enum Screenshots {
             for theme in ["light", "dark"] {
                 model.theme = theme
                 await wait(1)
-                for view in ["systeme", "app", "puce", "memoire", "stockage", "energie", "liste", "reglages"] {
+                for view in ["systeme", "app", "puce", "memoire", "stockage", "energie", "thermique", "liste", "reglages"] {
                     web.call("window.thrust.show(view)", ["view": view])
                     await wait(3)
                     await shot("\(view)-\(theme)")

@@ -6,9 +6,9 @@ C'est un projet personnel, partagé tel quel.
 
 - **Barre des menus** : processeur et mémoire en permanence, panneau au clic.
 - **Panneau de bureau** : posé sur le fond d'écran, en grand ou en compact.
-- **Fenêtre 3D** : on voyage entre le système (les apps en orbite), la puce, la mémoire, le stockage et l'énergie.
+- **Fenêtre 3D** : on voyage entre le système (les apps en orbite), la puce, la mémoire, le stockage, l'énergie et la thermique (températures, ventilateur, puissance).
 - **Actions** : quitter ou forcer à quitter une app, avec confirmation. Les processus système sont protégés.
-- **Alertes** : disque presque plein, mémoire saturée, processeur très sollicité, app gourmande, batterie faible.
+- **Alertes** : disque presque plein, mémoire saturée, processeur très sollicité, app gourmande, batterie faible, Mac trop chaud.
 
 ## Installer
 
@@ -80,7 +80,9 @@ L'analyse du disque lit seulement la taille des fichiers. Thrust ne supprime rie
 ## Limites
 
 - macOS ne donne qu'une mesure globale du GPU, ni par cœur ni par app.
-- Températures, ventilateurs et puissance ne sont pas encore mesurés.
+- Températures, ventilateurs et puissance viennent de capteurs qu'Apple ne documente pas : les valeurs sont indicatives et peuvent disparaître avec une mise à jour de macOS. Les capteurs ont été vérifiés sur M4 ; sur une autre puce, Thrust prend ceux de la même famille.
+- La puissance du processeur seul n'est pas affichée : macOS ne la donne pas sans droits administrateur.
+- Thrust ne pilote pas les ventilateurs, il les lit seulement.
 - La mémoire des processus système vient de `ps` : elle compte un peu différemment de celle de vos apps.
 
 ## Développer

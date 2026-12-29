@@ -156,6 +156,7 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             "recent": [
                 "cpu": model.recent.map(\.cpu), "memory": model.recent.map(\.memory),
                 "net": model.recent.map(\.net), "gpu": model.recent.map(\.gpu),
+                "heat": model.recent.compactMap(\.heat), "power": model.recent.compactMap(\.power),
             ],
             "day": json(model.history.points),
             "report": model.report.map { json($0) } ?? NSNull(),

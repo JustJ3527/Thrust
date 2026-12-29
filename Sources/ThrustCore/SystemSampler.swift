@@ -12,10 +12,12 @@ public final class SystemSampler {
     private let efficiencyCores: Set<Int>
     private let chip: String
     private var battery: (date: Date, value: BatteryStats?)?
+    private let sensors: SensorReader
 
     public init() {
         chip = Self.sysctlString("machdep.cpu.brand_string") ?? "Mac"
         efficiencyCores = Self.readEfficiencyCores()
+        sensors = SensorReader(chip: chip)
     }
 
     public func sample() -> SystemSnapshot {
@@ -24,7 +26,8 @@ public final class SystemSampler {
         previousDate = now
         return SystemSnapshot(
             chip: chip, cpu: cpu(), memory: memory(), disk: disk(elapsed),
-            gpu: gpu(), network: network(elapsed), battery: batteryCached(now))
+            gpu: gpu(), network: network(elapsed), battery: batteryCached(now),
+            sensors: sensors.sample(elapsed: elapsed))
     }
 
     // MARK: Processeur

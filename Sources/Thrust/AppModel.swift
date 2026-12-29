@@ -14,7 +14,7 @@ final class AppModel: ObservableObject {
     @Published var compactPanel: Bool { didSet { defaults.set(compactPanel, forKey: "compactPanel"); onPanelChange?() } }
     @Published var theme: String { didSet { defaults.set(theme, forKey: "theme"); applyTheme() } }
 
-    private(set) var recent: [(cpu: Double, memory: Double, net: Double, gpu: Double)] = []
+    private(set) var recent: [(cpu: Double, memory: Double, net: Double, gpu: Double, heat: Double?, power: Double?)] = []
     private(set) var history = History()
 
     var onTick: (() -> Void)?
@@ -101,7 +101,8 @@ final class AppModel: ObservableObject {
         self.snapshot = snapshot
         self.apps = apps
         let memory = Double(snapshot.memory.used) / Double(max(snapshot.memory.total, 1)) * 100
-        recent.append((snapshot.cpu.total, memory, snapshot.network.inPerSecond, snapshot.gpu.usage))
+        recent.append((snapshot.cpu.total, memory, snapshot.network.inPerSecond, snapshot.gpu.usage,
+                       snapshot.sensors?.cpu, snapshot.sensors?.systemPower))
         if recent.count > 60 { recent.removeFirst(recent.count - 60) }
 
         let count = history.points.count

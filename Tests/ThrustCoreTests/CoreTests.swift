@@ -140,3 +140,26 @@ private func entry(_ pid: Int32, _ path: String, uid: UInt32 = 501, memory: UInt
     #expect(StorageScanner.size(of: home.path) >= 600_000)
     #expect(StorageScanner.size(of: home.appendingPathComponent("nothing").path) == 0)
 }
+
+@Test func sensorsStayPlausible() {
+    let sampler = SystemSampler()
+    _ = sampler.sample()
+    Thread.sleep(forTimeInterval: 1)
+    guard let sensors = sampler.sample().sensors else { Issue.record("aucun capteur"); return }
+    // Une valeur absente est permise (autre Mac), une valeur absurde non.
+    for value in [sensors.cpu, sensors.cpuHottest, sensors.gpu, sensors.ssd, sensors.battery].compactMap({ $0 }) {
+        #expect(value > 5 && value < 130)
+    }
+    for fan in sensors.fans { #expect(fan.rpm >= 0 && fan.rpm < 20_000) }
+    if let watts = sensors.systemPower { #expect(watts > 0 && watts < 1000) }
+    if let watts = sensors.gpuPower { #expect(watts >= 0 && watts < 500) }
+}
+
+@Test func heatAlertNeedsAFullMinute() {
+    var engine = AlertEngine()
+    let start = Date()
+    var hot = snapshot()
+    hot.sensors = SensorStats(cpu: 101, fans: [], thermalState: 0)
+    #expect(engine.evaluate(hot, apps: [], rules: [:], now: start).isEmpty)
+    #expect(engine.evaluate(hot, apps: [], rules: [:], now: start + 61).map(\.kind) == [.heat])
+}

@@ -61,6 +61,7 @@ public struct SystemSnapshot: Codable, Sendable, Equatable {
     public var gpu: GPUStats
     public var network: NetworkStats
     public var battery: BatteryStats?
+    public var sensors: SensorStats?
 }
 
 public struct ProcessEntry: Codable, Sendable, Equatable {

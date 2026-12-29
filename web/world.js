@@ -10,13 +10,14 @@ const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const COLORS = ['#c4532d', '#d8a066', '#9b7a55', '#e8d3b4', '#b8432a', '#6d5646', '#d47a52', '#a98f6b'];
 
-const HOME = {systeme: V(), puce: V(), memoire: V(-6.1, -.5, -4.5), stockage: V(6.1, .2, -4.5), energie: V(.4, 1.4, -11)};
+const HOME = {systeme: V(), puce: V(), memoire: V(-6.1, -.5, -4.5), stockage: V(6.1, .2, -4.5), energie: V(.4, 1.4, -11), thermique: V(7.4, 1.5, -11)};
 const VIEW = {
   systeme: {t: V(.1, .2, -2), pos: V(0, 11.6, 18.6), off: 175, y: 14},
   puce: {t: V(0, 0, .3), pos: V(0, 9.9, 9.6), off: 165, y: -36},
   memoire: {t: HOME.memoire, pos: V(0, 2.4, 13.8), off: 150, y: -30},
   stockage: {t: HOME.stockage, pos: V(0, 6.2, 12), off: 185, y: -30},
   energie: {t: HOME.energie, pos: V(0, 1.8, 11), off: 170, y: -10},
+  thermique: {t: HOME.thermique, pos: V(0, 1.6, 13.4), off: 160, y: -30},
 };
 
 export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
@@ -35,7 +36,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     scene.add(new T.Points(g, new T.PointsMaterial({size: .05, color: '#c98a5e', transparent: true, opacity: .6})));
   }
   const links = new T.Group(); scene.add(links);
-  for (const k of ['memoire', 'stockage', 'energie']) {
+  for (const k of ['memoire', 'stockage', 'energie', 'thermique']) {
     const c = new T.QuadraticBezierCurve3(V(), HOME[k].clone().multiplyScalar(.5).add(V(0, 2, 0)), HOME[k]);
     const l = new T.Line(new T.BufferGeometry().setFromPoints(c.getPoints(60)), new T.LineDashedMaterial({color: '#a8704a', dashSize: .14, gapSize: .2, transparent: true, opacity: .45}));
     l.computeLineDistances(); links.add(l);
@@ -192,6 +193,38 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
   const hoops = [-1.1, 0, 1.1].map(y => { const o = put(cap, new T.TorusGeometry(1.2, .022, 8, 100), std('#a8805c', {metalness: 1}), 0, y, 0); o.rotation.x = Math.PI / 2; return o; });
   const drops = Array.from({length: 12}, (_, i) => { const d = put(cap, sphere, std('#e8a070')); d.userData.r = .05 + i % 3 * .025; return d; });
 
+  // La thermique : une turbine entourée de thermomètres
+  const rig = new T.Group(); world.thermique.add(rig);
+  const brass = std('#a8805c', {metalness: 1, roughness: .28});
+  pickable(put(rig, new T.TorusGeometry(1.55, .17, 24, 100), brass), 'thermique');
+  put(rig, new T.CylinderGeometry(1.5, 1.5, .08, 64), std('#3a2a22', {metalness: .7, roughness: .4}), 0, 0, -.3).rotation.x = Math.PI / 2;
+  const rotor = new T.Group(); rig.add(rotor);
+  const bladeShape = new T.Shape(); bladeShape.moveTo(.3, -.08);
+  bladeShape.quadraticCurveTo(.85, -.34, 1.34, .12); bladeShape.lineTo(1.24, .42); bladeShape.quadraticCurveTo(.8, .06, .3, .18);
+  const blade = new T.ExtrudeGeometry(bladeShape, {depth: .05, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2});
+  for (let i = 0; i < 11; i++) { const b = put(rotor, blade, std('#d8a066', {metalness: .9, roughness: .22})); b.rotation.z = i / 11 * Math.PI * 2; }
+  const hubMaterial = std('#e8d3b4', {emissive: '#d4612f', emissiveIntensity: 0, roughness: .15});
+  put(rig, sphere, hubMaterial, 0, 0, .08).scale.setScalar(.42);
+  const sparks = Array.from({length: 30}, () => { const d = put(rig, sphere, std('#e8a070', {emissive: '#d4612f', emissiveIntensity: .5})); d.visible = false; return d; });
+  const TUBE = 2.5, tubes = [-3.55, -2.45, 2.45, 3.55].map(x => {
+    const g = new T.Group(); g.position.set(x, 0, 0); rig.add(g);
+    pickable(put(g, new T.CapsuleGeometry(.24, TUBE, 8, 32), std('#fff', {metalness: 0, roughness: 0, transparent: true, opacity: .2, iridescence: .3, depthWrite: false})), 'thermique');
+    const m = std('#ead9bd', {metalness: .35, emissive: '#000'});
+    const geometry = new T.CylinderGeometry(.15, .15, 1, 32); geometry.translate(0, .5, 0);
+    const liquid = put(g, geometry, m, 0, -TUBE / 2, 0);
+    put(g, sphere, m, 0, -TUBE / 2 - .1, 0).scale.setScalar(.3);
+    for (let i = 1; i < 5; i++) put(g, new T.TorusGeometry(.25, .006, 6, 40), basic('#8a5a38', .5), 0, -TUBE / 2 + i / 5 * TUBE, 0).rotation.x = Math.PI / 2;
+    return {g, liquid, m, temp: 0, shown: 0};
+  });
+  let spin = 0, watts = 0;
+  function syncSensors(t) {
+    [t?.cpu, t?.gpu, t?.ssd, t?.battery].forEach((v, i) => tubes[i].temp = v || 0);
+    const fan = t?.fans?.[0];
+    // La vitesse reste lisible même à 15 images par seconde.
+    spin = fan && fan.rpm >= 1 ? .8 + Math.min(1, fan.rpm / (fan.max || 6500)) * 3.2 : 0;
+    watts = t?.systemPower || 0;
+  }
+
   // Thèmes et reflets
   const envs = {};
   function envScene(d) {
@@ -214,7 +247,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
   let view = 'systeme', focusApp = null, flight = null, yaw = 0, pitch = 0, zoom = 1, time = 0, arrived = 0, orbit = 0, amb = 1, sunK = 1;
   let W = 1280, H = 800, highlight = {mem: -1, disk: null}, clean = false, labels = [], data = null;
   const cur = {t: VIEW.systeme.t.clone(), pos: VIEW.systeme.pos.clone(), off: VIEW.systeme.off, y: VIEW.systeme.y};
-  const focus = {systeme: 1, puce: 0, memoire: 0, stockage: 0, energie: 0};
+  const focus = {systeme: 1, puce: 0, memoire: 0, stockage: 0, energie: 0, thermique: 0};
   function goal() {
     const p = view === 'app' && planets.get(focusApp);
     if (p) { const d = p.r * 9 + 3.4; return {t: p.group.position, pos: V(0, d * .68, d), off: 165, y: 0}; }
@@ -250,7 +283,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     } else if (view === 'app') { cur.t.copy(to.t); cur.pos.copy(to.pos); }
     for (const k in focus) focus[k] += ((k === view || (k === 'systeme' && view === 'app') ? 1 : 0) - focus[k]) * (calm ? 1 : near(2.6));
     amb += ((view === 'systeme' ? 1 : 0) - amb) * (calm ? 1 : near(2.6));
-    for (const k of ['memoire', 'stockage', 'energie']) { const sc = Math.max(focus[k], .48 * amb); world[k].scale.setScalar(Math.max(.001, sc)); world[k].visible = sc > .02; }
+    for (const k of ['memoire', 'stockage', 'energie', 'thermique']) { const sc = Math.max(focus[k], .48 * amb); world[k].scale.setScalar(Math.max(.001, sc)); world[k].visible = sc > .02; }
     chip.scale.setScalar(Math.max(.001, focus.puce)); chip.visible = focus.puce > .02;
     world.systeme.scale.setScalar(Math.max(.001, focus.systeme)); world.systeme.visible = focus.systeme > .02;
     links.visible = view === 'systeme';
@@ -304,6 +337,24 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     cap.rotation.set(.1, time * .22, 0);
     hoops.forEach((h, i) => h.position.y = [-1.1, 0, 1.1][i] + Math.sin(time * 1.3 + i * 1.6) * .12);
     drops.forEach((d, i) => { const w = (time * .24 + i / 12) % 1; d.position.set(Math.cos(i * 2.4 + time * .3) * 1.65, -2.1 + w * 4.2, Math.sin(i * 2.4 + time * .3) * 1.65); d.scale.setScalar(Math.max(.001, Math.sin(w * Math.PI) * d.userData.r)); });
+    const heat = view === 'thermique' ? grow(.6) : 1;
+    tubes.forEach((t, i) => {
+      // Échelle de 20 à 105 °C.
+      t.shown += (clamp((t.temp - 20) / 85) - t.shown) * near(3);
+      t.liquid.scale.y = Math.max(.02, t.shown * TUBE * heat);
+      const k = clamp((t.temp - 35) / 55), col = k < .5 ? cold.clone().lerp(mid, k * 2) : mid.clone().lerp(hot, k * 2 - 1);
+      t.m.color.lerp(col, near(4)); t.m.emissive.copy(t.m.color).multiplyScalar(k * .3);
+    });
+    if (!calm) rotor.rotation.z -= dt * spin;
+    hubMaterial.emissiveIntensity += (clamp(watts / 60) - hubMaterial.emissiveIntensity) * near(2);
+    const lively = Math.min(sparks.length, Math.round(watts / 2));
+    sparks.forEach((d, i) => {
+      d.visible = i < lively;
+      const a = i * 2.39996 + time * (.25 + watts / 90), r = 1.86 + (i % 3) * .09;
+      d.position.set(Math.cos(a) * r, Math.sin(a) * r, .1); d.scale.setScalar(.025 + (i % 4) * .008);
+    });
+    rig.rotation.y = calm ? 0 : Math.sin(time * .2) * .12;
+
     sun.rotation.y = time * .08;
     sunK += ((view === 'app' ? .25 : 1) - sunK) * near(3); sun.scale.setScalar(sunK * (1 + Math.sin(time * 1.6) * .012));
 
@@ -395,7 +446,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
 
   return {
     go, setTheme, setLabels,
-    setData(d) { data = d; syncPlanets(d.apps); syncChip(d.snapshot); syncCity(d.towers); syncBattery(d.snapshot.battery?.percent ?? 100);
+    setData(d) { data = d; syncSensors(d.snapshot.sensors); syncPlanets(d.apps); syncChip(d.snapshot); syncCity(d.towers); syncBattery(d.snapshot.battery?.percent ?? 100);
       const m = d.snapshot.memory; [m.app, m.wired, m.compressed].forEach((v, i) => layers[i].share = v / m.total); },
     highlight(h) { Object.assign(highlight, h); }, setClean(v) { clean = v; },
     resize(w, h, ratio) { W = w; H = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); },
@@ -404,6 +455,8 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     planet: id => { const p = planets.get(id); return p && p.group.getWorldPosition(V()).add(V(0, -p.r - .4, 0)); },
     planetIds: () => [...planets.keys()],
     moon: (id, i) => { const k = planets.get(id)?.kids[i]; return k?.h.visible ? k.ball.getWorldPosition(V()).add(V(0, (i % 2 ? 1 : -1) * (k.r + .17), 0)) : null; },
+    tube: i => world.thermique.localToWorld(V(tubes[i].g.position.x, -TUBE / 2 - .72, 0)),
+    turbine: y => world.thermique.localToWorld(V(0, y, 0)),
     home: (k, y) => HOME[k].clone().add(V(0, y, 0)),
     chipPoint: (x, y, z) => chip.localToWorld(V(x, y, z)),
     column: i => cols[i] && chip.localToWorld(V(cols[i].x, cols[i].o.scale.y + .22, cols[i].z)),
