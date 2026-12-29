@@ -376,8 +376,9 @@ for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEvent
 function loop(now) {
   if (!visible || document.hidden) { running = false; return; }
   requestAnimationFrame(loop);
-  // 30 images par seconde pendant qu'on manipule la scène, 15 quand on la regarde seulement.
-  if (now - last < (now - touched < 4000 ? 31 : 64)) return;
+  // La cadence suit ce qui bouge, pour ne pas consommer quand la scène est presque immobile.
+  const rate = Math.max(world.rate(), now - touched < 4000 ? 30 : 15);
+  if (now - last < 1000 / rate - 3) return;
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   world.frame(dt);
 }

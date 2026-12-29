@@ -54,4 +54,4 @@ Les deux polices seront embarquées dans l'app : aucun chargement depuis le rés
 - Navigation : clic, glisser pour tourner, pincer pour zoomer, flèches, Échap.
 - « Réduire les animations » de macOS : transitions instantanées.
 - Fenêtre cachée : tout est figé.
-- 30 images par seconde pendant la manipulation, 15 au repos.
+- 60 images par seconde pour ce qui bouge vite (vol de caméra, rotation, turbine), 15 quand la scène est calme.

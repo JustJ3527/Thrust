@@ -220,8 +220,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
   function syncSensors(t) {
     [t?.cpu, t?.gpu, t?.ssd, t?.battery].forEach((v, i) => tubes[i].temp = v || 0);
     const fan = t?.fans?.[0];
-    // La vitesse reste lisible même à 15 images par seconde.
-    spin = fan && fan.rpm >= 1 ? .8 + Math.min(1, fan.rpm / (fan.max || 6500)) * 3.2 : 0;
+    spin = fan && fan.rpm >= 1 ? 1.5 + Math.min(1, fan.rpm / (fan.max || 6500)) * 6 : 0;
     watts = t?.systemPower || 0;
   }
 
@@ -309,7 +308,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     const since = calm ? 99 : time - arrived, grow = d => ease(clamp((since - d) / 1.1));
 
     const cold = new T.Color('#ead9bd'), mid = new T.Color('#e0893f'), hot = new T.Color('#b92f18');
-    cols.forEach((c, i) => {
+    if (chip.visible) cols.forEach((c, i) => {
       const h = .08 + c.load / 100 * 1.9 * (view === 'puce' ? grow(.5 + i * .04) : 1);
       c.o.scale.y += (h - c.o.scale.y) * near(5);
       const col = c.load < 45 ? cold.clone().lerp(mid, c.load / 45) : mid.clone().lerp(hot, clamp((c.load - 45) / 35));
@@ -325,8 +324,8 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     });
     surf.position.y = top + .015;
     const wp = wave.attributes.position;
-    for (let i = 0; i < wp.count; i++) { const x = wp.getX(i), z = wp.getZ(i), r = Math.hypot(x, z) / TR; wp.setY(i, calm ? 0 : (Math.sin(x * 3 + time * 2.2) + Math.cos(z * 2.6 - time * 1.7)) * .045 * (1 - r * r * r * r)); }
-    wp.needsUpdate = true; if (view === 'memoire') wave.computeVertexNormals();
+    if (world.memoire.visible) for (let i = 0; i < wp.count; i++) { const x = wp.getX(i), z = wp.getZ(i), r = Math.hypot(x, z) / TR; wp.setY(i, calm ? 0 : (Math.sin(x * 3 + time * 2.2) + Math.cos(z * 2.6 - time * 1.7)) * .045 * (1 - r * r * r * r)); }
+    wp.needsUpdate = world.memoire.visible; if (view === 'memoire') wave.computeVertexNormals();
     bubbles.forEach((b, i) => { const k = (time * .14 + i * .137) % 1, a = i * 2.4; b.position.set(Math.cos(a) * TR * 1.02, -TH / 2 + k * (top + TH / 2), Math.sin(a) * TR * 1.02); });
     tank.rotation.y = Math.sin(time * .2) * .15;
 
@@ -334,7 +333,7 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     const M = new T.Matrix4(), Q = new T.Quaternion(), scale = V();
     const freeTower = towers.find(t => t.free);
     let landed = 0;
-    towers.forEach((t, k) => {
+    if (world.stockage.visible) towers.forEach((t, k) => {
       for (let i = 0; i < t.bricks; i++) {
         const p = slot(t, i); let s = 1;
         if (view === 'stockage') { const g = grow(.45 + k * .09 + (i / Math.max(1, t.bricks)) * .5); p.y += (1 - g) * 3.5; s = g; }
@@ -472,6 +471,11 @@ export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
     highlight(h) { Object.assign(highlight, h); }, setClean(v) { clean = v; },
     resize(w, h, ratio) { W = w; H = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); },
     frame(dt) { step(dt); renderer.render(scene, camera); placeLabels(); },
+    // Images par seconde utiles : 60 pour ce qui bouge vite, 15 quand rien ne presse.
+    rate() {
+      if (flight || comeback || down?.moved || (view === 'thermique' && spin && !calm)) return 60;
+      return spin && view === 'systeme' && !calm ? 30 : 15;
+    },
     // ancres pour les étiquettes
     planet: id => { const p = planets.get(id); return p && p.group.getWorldPosition(V()).add(V(0, -p.r - .4, 0)); },
     planetIds: () => [...planets.keys()],
