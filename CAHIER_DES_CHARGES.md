@@ -21,12 +21,13 @@ MacBook Pro M4 (10 cœurs CPU, 10 cœurs GPU, 16 Go), macOS 27.3, écran 3440×1
 | Graphiques | utilisation et mémoire du GPU | V1 |
 | Processus | classement par CPU et mémoire | V1 |
 | Réseau, batterie | débit, santé et cycles | V1 |
-| Températures, ventilateurs, watts | pas d'accès officiel, faisabilité à tester | V2 |
+| Températures, ventilateurs, watts | lecture seule, sans droits administrateur, capteurs non documentés | V2, fait |
 | Analyse du stockage | répartition par catégorie, dossiers les plus volumineux | V1 |
 
 ## Actions
 - Quitter un processus, ou forcer à quitter, toujours avec confirmation.
 - Les processus système sont protégés.
+- Régler le ventilateur à la main, avec retour en automatique à la fermeture de l'app.
 
 ## Alertes
 Notifications locales, seuils réglables : disque presque plein, mémoire saturée, processeur saturé durablement.

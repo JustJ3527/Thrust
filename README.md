@@ -6,9 +6,9 @@ C'est un projet personnel, partagé tel quel.
 
 - **Barre des menus** : processeur et mémoire en permanence, panneau au clic.
 - **Panneau de bureau** : posé sur le fond d'écran, en grand ou en compact.
-- **Fenêtre 3D** : on voyage entre le système (les apps en orbite), la puce, la mémoire, le stockage et l'énergie.
+- **Fenêtre 3D** : on voyage entre le système (les apps en orbite), la puce, la mémoire, le stockage, l'énergie et la thermique (températures, ventilateur, puissance).
 - **Actions** : quitter ou forcer à quitter une app, avec confirmation. Les processus système sont protégés.
-- **Alertes** : disque presque plein, mémoire saturée, processeur très sollicité, app gourmande, batterie faible.
+- **Alertes** : disque presque plein, mémoire saturée, processeur très sollicité, app gourmande, batterie faible, Mac trop chaud.
 
 ## Installer
 
@@ -53,7 +53,7 @@ git pull && ./scripts/build.sh --install
 
 ### Désinstaller
 
-Désactivez « Ouvrir au démarrage », quittez Thrust, puis supprimez `/Applications/Thrust.app`. Pour effacer aussi l'historique et les réglages :
+Retirez l'assistant ventilateur et désactivez « Ouvrir au démarrage » dans les réglages, quittez Thrust, puis supprimez `/Applications/Thrust.app`. Pour effacer aussi l'historique et les réglages :
 
 ```bash
 rm -rf ~/Library/Application\ Support/Thrust
@@ -69,6 +69,14 @@ defaults delete fr.thrust.app
 
 Ouvrir Thrust affiche la fenêtre. La fermer (croix rouge ou `⌘W`) retire l'icône du Dock ; Thrust reste dans la barre des menus. `⌘Q` ou « Quitter Thrust » l'arrête complètement.
 
+### Ventilateurs
+
+Dans **Thermique**, passez de **Auto** à **Manuel**. La première fois, macOS demande votre mot de passe administrateur pour installer un assistant ; il ne sera plus demandé ensuite (sauf si une mise à jour de Thrust change l'assistant).
+
+L'assistant est placé dans `/Library/PrivilegedHelperTools`, ne démarre que lorsque Thrust s'en sert et n'accepte que votre compte. Tout programme lancé sous votre compte pourrait toutefois lui parler, dans les mêmes limites que Thrust. Pour le retirer : **Réglages → Retirer l'assistant ventilateur**.
+
+La vitesse reste entre le minimum et le maximum du ventilateur. Il revient en automatique quand vous choisissez « Auto », quand Thrust se ferme ou plante, ou si le processeur atteint 95 °C. Une vitesse basse refroidit moins que le mode automatique sous forte charge.
+
 Dans la fenêtre : cliquer une planète, glisser pour tourner, pincer pour zoomer, flèches pour changer de monde, Échap pour revenir.
 
 ## Vie privée
@@ -80,7 +88,9 @@ L'analyse du disque lit seulement la taille des fichiers. Thrust ne supprime rie
 ## Limites
 
 - macOS ne donne qu'une mesure globale du GPU, ni par cœur ni par app.
-- Températures, ventilateurs et puissance ne sont pas encore mesurés.
+- Températures, ventilateurs et puissance viennent de capteurs qu'Apple ne documente pas : les valeurs sont indicatives et peuvent disparaître avec une mise à jour de macOS. Les capteurs ont été vérifiés sur M4 ; sur une autre puce, Thrust prend ceux de la même famille.
+- La puissance du processeur seul n'est pas affichée : macOS ne la donne pas sans droits administrateur.
+- Le réglage manuel des ventilateurs (voir ci-dessous) utilise une séquence non documentée : une mise à jour de macOS peut le casser.
 - La mémoire des processus système vient de `ps` : elle compte un peu différemment de celle de vos apps.
 
 ## Développer
@@ -94,6 +104,7 @@ swift run thrust-probe     # mesures dans le terminal
 |---|---|
 | `Sources/ThrustCore` | mesures, processus, analyse du disque, alertes |
 | `Sources/Thrust` | barre des menus, panneau, fenêtre |
+| `Sources/thrust-fan` | assistant administrateur installé à la demande |
 | `web` | scène 3D et interface de la fenêtre |
 | `design` | charte graphique et maquettes |
 

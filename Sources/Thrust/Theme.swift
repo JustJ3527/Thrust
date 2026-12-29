@@ -51,6 +51,10 @@ extension Font {
 }
 
 enum Format {
+    static func fan(_ rpm: Double) -> String {
+        rpm < 1 ? "Ventilateur à l’arrêt" : "Ventilateur \(Int(rpm.rounded())) tr/min"
+    }
+
     static func bytes(_ value: UInt64, base: Double = 1_073_741_824) -> String {
         let giga = Double(value) / base
         if giga >= 100 { return "\(Int(giga.rounded())) Go" }

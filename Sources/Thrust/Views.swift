@@ -97,6 +97,24 @@ struct PopoverView: View {
                     Text("↓ \(String(format: "%.1f", s.network.inPerSecond / 1e6).replacingOccurrences(of: ".", with: ",")) Mo/s")
                 }
                 .font(.body(11)).opacity(0.65)
+                if let sensors = s.sensors {
+                    HStack {
+                        if let t = sensors.cpu { Text("Processeur \(Int(t.rounded())) °C") }
+                        Spacer()
+                        if let fan = sensors.fans.first { Text(Format.fan(fan.rpm)) }
+                        Spacer()
+                        if let watts = sensors.systemPower { Text("\(Int(watts.rounded())) W") }
+                    }
+                    .font(.body(11)).opacity(0.65)
+                }
+                if case .manual(let rpm) = model.fan.state {
+                    HStack {
+                        Text("Ventilateur réglé à la main : \(Int(rpm)) tr/min")
+                        Spacer()
+                        Button("Auto") { model.fan.setAuto() }.buttonStyle(.plain).font(.body(11, bold: true))
+                    }
+                    .font(.body(11))
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             }
@@ -149,7 +167,7 @@ struct DesktopPanelView: View {
             orrery.frame(width: 250, height: 220)
             VStack(alignment: .leading, spacing: 18) {
                 Text("Orbite").font(.display(24))
-                meter("Processeur", "\(Int(s.cpu.total.rounded())) %", s.cpu.total)
+                meter("Processeur", "\(Int(s.cpu.total.rounded())) %" + (s.sensors?.cpu.map { " · \(Int($0.rounded())) °C" } ?? ""), s.cpu.total)
                 meter("Mémoire", Format.bytes(s.memory.used), s.memoryPercent)
                 meter("Stockage", "\(Format.bytes(s.disk.free, base: 1e9)) libres", s.disk.usedPercent)
             }

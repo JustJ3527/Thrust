@@ -10,7 +10,7 @@ public struct AlertRule: Codable, Sendable, Equatable {
 }
 
 public enum AlertKind: String, Codable, Sendable, CaseIterable {
-    case disk, memory, cpu, app, battery
+    case disk, memory, cpu, app, battery, heat
 
     public var defaultRule: AlertRule {
         switch self {
@@ -19,6 +19,7 @@ public enum AlertKind: String, Codable, Sendable, CaseIterable {
         case .cpu: AlertRule(enabled: true, threshold: 90)       // % pendant 5 minutes
         case .app: AlertRule(enabled: false, threshold: 6)       // Go
         case .battery: AlertRule(enabled: false, threshold: 20)  // %
+        case .heat: AlertRule(enabled: true, threshold: 95)      // °C pendant 1 minute
         }
     }
 
@@ -29,6 +30,7 @@ public enum AlertKind: String, Codable, Sendable, CaseIterable {
         case .cpu: 50...100
         case .app: 1...64
         case .battery: 5...50
+        case .heat: 70...105
         }
     }
 }
@@ -44,6 +46,7 @@ public struct Alert: Codable, Sendable, Equatable {
 public struct AlertEngine {
     public static let cooldown: TimeInterval = 3600
     public static let cpuDuration: TimeInterval = 300
+    public static let heatDuration: TimeInterval = 60
 
     private var since: [AlertKind: Date] = [:]
     private var lastSent: [String: Date] = [:]
@@ -81,6 +84,11 @@ public struct AlertEngine {
         if lasted(.cpu, cpuRule.map { snapshot.cpu.total >= $0.threshold } ?? false, Self.cpuDuration) {
             send(.cpu, "cpu", "Processeur très sollicité",
                  "Plus de \(Int(cpuRule?.threshold ?? 0)) % depuis 5 minutes.")
+        }
+        let heatRule = rule(.heat)
+        let temperature = snapshot.sensors?.cpu
+        if lasted(.heat, heatRule.map { (temperature ?? 0) >= $0.threshold } ?? false, Self.heatDuration) {
+            send(.heat, "heat", "Le Mac chauffe", "Le processeur est à \(Int(temperature ?? 0)) °C.")
         }
         if let r = rule(.app) {
             for app in apps where Double(app.memory) / 1_073_741_824 > r.threshold && !app.isProtected {

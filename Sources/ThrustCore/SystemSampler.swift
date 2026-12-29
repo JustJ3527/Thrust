@@ -12,10 +12,12 @@ public final class SystemSampler {
     private let efficiencyCores: Set<Int>
     private let chip: String
     private var battery: (date: Date, value: BatteryStats?)?
+    private let sensors: SensorReader
 
     public init() {
         chip = Self.sysctlString("machdep.cpu.brand_string") ?? "Mac"
         efficiencyCores = Self.readEfficiencyCores()
+        sensors = SensorReader(chip: chip)
     }
 
     public func sample() -> SystemSnapshot {
@@ -24,7 +26,8 @@ public final class SystemSampler {
         previousDate = now
         return SystemSnapshot(
             chip: chip, cpu: cpu(), memory: memory(), disk: disk(elapsed),
-            gpu: gpu(), network: network(elapsed), battery: batteryCached(now))
+            gpu: gpu(), network: network(elapsed), battery: batteryCached(now),
+            sensors: sensors.sample(elapsed: elapsed))
     }
 
     // MARK: Processeur
@@ -245,7 +248,7 @@ public final class SystemSampler {
         IORegistryEntryCreateCFProperty(entry, key as CFString, nil, 0)?.takeRetainedValue()
     }
 
-    private static func sysctlString(_ name: String) -> String? {
+    static func sysctlString(_ name: String) -> String? {
         var size = 0
         guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
         var buffer = [CChar](repeating: 0, count: size)
