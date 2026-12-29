@@ -101,7 +101,7 @@ struct PopoverView: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             }
             HStack {
-                Toggle("Panneau de bureau", isOn: $model.showPanel).toggleStyle(.switch).controlSize(.mini)
+                Toggle("Panneau de bureau", isOn: $model.showPanel).toggleStyle(PillToggle())
                 Spacer()
                 Button("Quitter Thrust") { NSApp.terminate(nil) }.buttonStyle(.plain).opacity(0.6)
             }
@@ -110,7 +110,7 @@ struct PopoverView: View {
         .padding(18)
         .frame(width: 330)
         .foregroundStyle(Color.ink)
-        .background(Backdrop())
+        .background(Backdrop().opacity(Glass.tintOpacity).clipShape(Glass.shape(Glass.menuRadius)))
         .tint(.accent)
     }
 }
@@ -129,9 +129,7 @@ struct DesktopPanelView: View {
         }
         .frame(width: model.compactPanel ? 300 : 560, height: model.compactPanel ? 140 : 270)
         .foregroundStyle(Color.ink)
-        .background(Backdrop().opacity(0.93))
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.white.opacity(0.18)))
+        .background(Backdrop().opacity(Glass.tintOpacity).clipShape(Glass.shape(Glass.panelRadius)))
         .contextMenu {
             Button(model.compactPanel ? "Grand format" : "Format compact") { model.compactPanel.toggle() }
             Button("Masquer le panneau") { model.showPanel = false }

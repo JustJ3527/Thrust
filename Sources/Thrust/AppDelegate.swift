@@ -7,7 +7,8 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUserNotificationCenterDelegate {
     private var model: AppModel!
     private var statusItem: NSStatusItem!
-    private let popover = NSPopover()
+    private var menu: MenuPanel?
+    private var outsideClicks: [Any] = []
     private var window: NSWindow?
     private var web: WebController?
     private var panel: NSPanel?
@@ -35,7 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         #if DEBUG
         if let folder = ProcessInfo.processInfo.environment["THRUST_SHOTS"] {
             openWindow()
-            Screenshots.run(model: model, web: web!, window: window!, folder: folder)
+            Screenshots.run(model: model, web: web!, window: window!, folder: folder) { [weak self] in
+                self?.toggleMenu()
+                return self?.menu
+            }
             return
         }
         #endif
@@ -52,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
     }
 
     private func cadence() -> AppModel.Cadence {
-        if popover.isShown || window?.occlusionState.contains(.visible) == true { return .watching }
+        if menu != nil || window?.occlusionState.contains(.visible) == true { return .watching }
         if panel?.isVisible == true, panel?.occlusionState.contains(.visible) == true { return .glancing }
         return .idle
     }
@@ -74,23 +78,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         button.imagePosition = .imageLeading
         button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize(for: .small), weight: .medium)
         button.target = self
-        button.action = #selector(togglePopover)
-        popover.behavior = .transient
+        button.action = #selector(toggleMenu)
     }
 
-    @objc private func togglePopover() {
-        guard let button = statusItem.button else { return }
-        if popover.isShown { popover.performClose(nil); return }
+    @objc private func toggleMenu() {
+        guard menu == nil else { closeMenu(); return }
+        guard let button = statusItem.button, let anchor = button.window else { return }
         let view = PopoverView(model: model) { [weak self] in
-            self?.popover.performClose(nil)
+            self?.closeMenu()
             self?.openWindow()
         }
-        let controller = NSHostingController(rootView: view)
-        controller.sizingOptions = .preferredContentSize
-        popover.contentViewController = controller
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        let menu = MenuPanel(content: NSHostingView(rootView: view))
+        let size = menu.frame.size
+        var origin = NSPoint(x: anchor.frame.midX - size.width / 2, y: anchor.frame.minY - size.height - 6)
+        if let screen = anchor.screen?.visibleFrame {
+            origin.x = min(max(origin.x, screen.minX + 8), screen.maxX - size.width - 8)
+        }
+        menu.onCancel = { [weak self] in self?.closeMenu() }
+        self.menu = menu
+        menu.appear(at: origin)
+
+        // Un clic ailleurs referme, comme un menu.
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        outsideClicks = [
+            NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in self?.closeMenu() },
+            NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+                if event.window !== self?.menu, event.window !== self?.statusItem.button?.window { self?.closeMenu() }
+                return event
+            },
+        ].compactMap { $0 }
         model.refreshNow()
+    }
+
+    private func closeMenu() {
+        outsideClicks.forEach(NSEvent.removeMonitor)
+        outsideClicks = []
+        menu?.disappear()
+        menu = nil
     }
 
     // MARK: Fenêtre
@@ -137,7 +161,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         web = nil
         window?.contentView = nil
         window = nil
-        NSApp.setActivationPolicy(.accessory)
+        // Au tour suivant, quand la fenêtre est bien fermée : l'icône quitte le Dock,
+        // l'app reste dans la barre des menus.
+        DispatchQueue.main.async { [weak self] in
+            if self?.window == nil { NSApp.setActivationPolicy(.accessory) }
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func windowDidChangeBackingProperties(_ notification: Notification) {
+        web?.layout()
     }
 
     func windowDidChangeOcclusionState(_ notification: Notification) {
@@ -150,8 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
 
     private func updatePanel() {
         guard model.showPanel else {
-            panel?.orderOut(nil)
-            panel?.contentView = nil
+            if let panel { Motion.fade(panel, to: 0) { panel.orderOut(nil); panel.contentView = nil } }
             panel = nil
             return
         }
@@ -163,22 +196,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
             panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
             panel.isOpaque = false
             panel.backgroundColor = .clear
-            panel.hasShadow = true
+            panel.hasShadow = Glass.windowShadow
             panel.isMovableByWindowBackground = true
             panel.hidesOnDeactivate = false
-            panel.contentView = NSHostingView(rootView: DesktopPanelView(model: model))
+            panel.contentView = Glass.wrap(NSHostingView(rootView: DesktopPanelView(model: model)), radius: Glass.panelRadius)
             if !panel.setFrameUsingName("ThrustPanel"), let screen = NSScreen.main?.visibleFrame {
                 panel.setFrameOrigin(NSPoint(x: screen.minX + 40, y: screen.minY + 40))
             }
             panel.setFrameAutosaveName("ThrustPanel")
+            panel.alphaValue = 0
             self.panel = panel
         }
         if let panel {
             var frame = panel.frame
             frame.origin.y += frame.height - size.height
             frame.size = size
-            panel.setFrame(frame, display: true)
+            panel.setFrame(frame, display: true, animate: panel.alphaValue > 0 && !Motion.reduced)
             panel.orderFrontRegardless()
+            Motion.fade(panel, to: 1)
         }
     }
 

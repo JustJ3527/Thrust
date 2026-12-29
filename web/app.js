@@ -27,7 +27,7 @@ const ORDER = Object.keys(NAME);
 let state = null, view = 'systeme', appId = null, sheet = null, sort = 'memory', query = '';
 let hiMem = -1, hiDisk = null, clean = false, lastApp = null;
 
-const world = createWorld(canvas, $('#labels'), {calm: calm.matches, onPick: target => go(target)});
+const world = createWorld(canvas, $('#labels'), {calm: calm.matches, onPick: target => go(target), blocked: () => blocked()});
 const app = () => state?.apps.find(a => a.id === appId) || lastApp;
 const color = id => COLORS[Math.max(0, world.planetIds().indexOf(id)) % COLORS.length];
 const icon = a => `<div class="ic" style="background:${color(a.id)}">${esc(a.name.charAt(0).toUpperCase())}</div>`;
@@ -41,6 +41,24 @@ const spark = (values, max, stroke = 'var(--acc)') => {
 // Met à jour le contenu seulement s'il change, pour ne pas perdre un clic en cours.
 const fill = (el, html) => { if (el && el._html !== html) { el.innerHTML = el._html = html; } };
 const live = (id, html) => fill($('#' + id), html);
+
+// Place la pastille d'un sélecteur sur le bouton actif ; elle n'est animée qu'après son premier placement.
+function slide(el) {
+  if (!el) return;
+  let thumb = el.querySelector(':scope > .thumb');
+  if (!thumb) { thumb = document.createElement('i'); thumb.className = 'thumb'; el.prepend(thumb); }
+  const on = el.querySelector(':scope > [aria-pressed=true]');
+  thumb.style.opacity = on ? 1 : 0;
+  if (!on || !on.offsetWidth) return;
+  thumb.style.width = on.offsetWidth + 'px';
+  thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+  if (!thumb.classList.contains('live')) requestAnimationFrame(() => thumb.classList.add('live'));
+}
+function choose(el, key, value) {
+  for (const b of el.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[key] === value));
+  slide(el);
+}
+const progress = input => input.style.setProperty('--p', ((input.value - input.min) / (input.max - input.min) * 100) + '%');
 
 /* ---------- données dérivées ---------- */
 function towers() {
@@ -156,18 +174,24 @@ const RULES = [['disk', 'Disque presque plein', v => `moins de ${v} Go libres`, 
 function updateSheet() {
   if (!state || !sheet) return;
   if (sheet === 'liste') {
-    live('sortBtns', [['memory', 'Mémoire'], ['cpu', 'Processeur']].map(([k, n]) => `<button class="btn ${sort === k ? '' : 'q'}" data-sort="${k}">${n}</button>`).join(''));
+    live('sortBtns', [['memory', 'Mémoire'], ['cpu', 'Processeur']].map(([k, n]) => `<button data-sort="${k}">${n}</button>`).join(''));
+    choose($('#sortBtns'), 'sort', sort);
     const q = query.trim().toLowerCase();
     const rows = state.apps.filter(a => a.name.toLowerCase().includes(q)).sort((a, b) => b[sort] - a[sort]);
     live('rows', rows.map(a => `<div class="pr">${icon(a)}<button class="ell" style="text-align:left" data-go="app:${esc(a.id)}">${esc(a.name)} <span class="s">${a.count > 1 ? a.count + ' processus' : ''}</span></button><span class="r">${num(a.cpu)} %</span><span class="r">${mem(a.memory)}</span><span class="acts">${a.protected ? '<span class="s" title="Processus protégé">🔒</span>' : `<button class="btn q mini" data-quit="${esc(a.id)}">Quitter</button><button class="btn q mini" data-force="${esc(a.id)}">Forcer</button>`}</span></div>`).join('') || '<div class="s">Aucune app ne correspond.</div>');
   } else {
-    // Un curseur en cours de réglage ne doit pas être reconstruit.
-    if (document.activeElement?.type !== 'range') {
-      live('rules', RULES.map(([k, title, text, step]) => { const r = state.rules[k]; return `<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row sp"><div><div style="font-size:16px">${title}</div><div class="s" id="t-${k}">Prévenir : ${text(r.threshold)}</div></div><input type="checkbox" data-rule="${k}" aria-label="${title}" ${r.enabled ? 'checked' : ''}></div><input type="range" style="width:100%;margin-top:6px" data-threshold="${k}" aria-label="Seuil : ${title}" min="${r.min}" max="${r.max}" step="${step}" value="${r.threshold}"></div>`; }).join(''));
+    // La structure reste en place : seul l'état change, pour que les interrupteurs s'animent.
+    live('rules', RULES.map(([k, title, , step]) => { const r = state.rules[k]; return `<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row sp"><div><div style="font-size:16px">${title}</div><div class="s" id="t-${k}"></div></div><input type="checkbox" data-rule="${k}" aria-label="${title}"></div><input type="range" style="width:100%;margin-top:6px" data-threshold="${k}" aria-label="Seuil : ${title}" min="${r.min}" max="${r.max}" step="${step}"></div>`; }).join(''));
+    for (const [k, , text] of RULES) {
+      const r = state.rules[k], box = $(`[data-rule="${k}"]`), range = $(`[data-threshold="${k}"]`);
+      box.checked = r.enabled;
+      if (document.activeElement !== range) { range.value = r.threshold; progress(range); $('#t-' + k).textContent = 'Prévenir : ' + text(r.threshold); }
     }
     const p = state.settings;
-    const toggle = (key, label) => `<label class="row sp" style="padding:8px 0"><span>${label}</span><input type="checkbox" data-pref="${key}" ${p[key] ? 'checked' : ''}></label>`;
-    live('prefs', `<div class="k" style="margin:12px 0 8px">Apparence</div><div class="seg">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, n]) => `<button class="btn ${p.theme === v ? '' : 'q'}" data-theme="${v}">${n}</button>`).join('')}</div><div class="k" style="margin:20px 0 4px">Bureau</div>${toggle('showPanel', 'Panneau sur le bureau')}${toggle('compactPanel', 'Format compact')}${toggle('launchAtLogin', 'Ouvrir au démarrage')}<div class="k" style="margin:20px 0 6px">Dernières alertes</div>${state.alerts.slice(0, 4).map(a => `<div style="padding:6px 0"><div>${esc(a.title)}</div><div class="s">${new Date(a.date).toLocaleString('fr-FR', {weekday: 'long', hour: '2-digit', minute: '2-digit'})}</div></div>`).join('') || '<div class="s">Aucune pour le moment.</div>'}`);
+    const toggle = (key, label) => `<label class="row sp" style="padding:8px 0"><span>${label}</span><input type="checkbox" data-pref="${key}"></label>`;
+    live('prefs', `<div class="k" style="margin:12px 0 8px">Apparence</div><div class="seg" id="themes">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, n]) => `<button data-theme="${v}">${n}</button>`).join('')}</div><div class="k" style="margin:20px 0 4px">Bureau</div>${toggle('showPanel', 'Panneau sur le bureau')}${toggle('compactPanel', 'Format compact')}${toggle('launchAtLogin', 'Ouvrir au démarrage')}<div class="k" style="margin:20px 0 6px">Dernières alertes</div>${state.alerts.slice(0, 4).map(a => `<div style="padding:6px 0"><div>${esc(a.title)}</div><div class="s">${new Date(a.date).toLocaleString('fr-FR', {weekday: 'long', hour: '2-digit', minute: '2-digit'})}</div></div>`).join('') || '<div class="s">Aucune pour le moment.</div>'}<button class="btn q" data-do="quitApp" style="margin-top:20px">Quitter Thrust</button><div class="s" style="margin-top:6px">Fermer la fenêtre laisse Thrust dans la barre des menus.</div>`);
+    for (const box of $('#prefs').querySelectorAll('[data-pref]')) box.checked = !!p[box.dataset.pref];
+    choose($('#themes'), 'theme', p.theme);
   }
 }
 function confirmQuit(id, force) {
@@ -183,20 +207,33 @@ function confirmQuit(id, force) {
 
 /* ---------- navigation ---------- */
 function buildDock() {
-  const pressed = k => sheet ? sheet === k : view === k;
-  fill($('#dock'), [['systeme', '◎ Système'], ['puce', 'Puce'], ['memoire', 'Mémoire'], ['stockage', 'Stockage'], ['energie', 'Énergie']].map(([k, n]) => `<button data-go="${k}" aria-pressed="${pressed(k)}">${n}</button>`).join('')
-    + `<button data-sheet="liste" aria-pressed="${sheet === 'liste'}">≡ Processus</button><button data-sheet="reglages" aria-pressed="${sheet === 'reglages'}">⚙ Réglages</button>`);
+  const dock = $('#dock');
+  if (!dock.querySelector('button')) dock.insertAdjacentHTML('beforeend', [['systeme', '◎ Système'], ['puce', 'Puce'], ['memoire', 'Mémoire'], ['stockage', 'Stockage'], ['energie', 'Énergie']].map(([k, n]) => `<button data-go="${k}">${n}</button>`).join('')
+    + '<button data-sheet="liste">≡ Processus</button><button data-sheet="reglages">⚙ Réglages</button>');
+  for (const b of dock.querySelectorAll('button')) b.setAttribute('aria-pressed', String(sheet ? b.dataset.sheet === sheet : b.dataset.go === view));
+  slide(dock);
+}
+// Zones de l'interface qu'une étiquette 3D ne doit pas recouvrir.
+function blocked() {
+  const zones = [], add = (el, x = 0, y = 0) => { if (el && el.offsetWidth) zones.push([x + el.offsetLeft, y + el.offsetTop, x + el.offsetLeft + el.offsetWidth, y + el.offsetTop + el.offsetHeight]); };
+  const head = $('#head'), panel = $('#panel');
+  for (const el of head.children) add(el, head.offsetLeft, head.offsetTop);
+  for (const el of panel.children) add(el, panel.offsetLeft, panel.offsetTop - panel.scrollTop);
+  add($('#dock')); add($('#hint')); add($('.top'));
+  return zones;
 }
 function labels() {
-  const list = [], add = (html, pos) => list.push({html: typeof html === 'function' ? html : () => html, pos});
+  const list = [], add = (html, pos, id) => list.push({html: typeof html === 'function' ? html : () => html, pos, id});
   if (view === 'systeme') {
-    for (const id of world.planetIds()) add(() => { const a = state.apps.find(a => a.id === id); return a ? `<b>${esc(short(a.name))}</b><div class="s">${mem(a.memory)}</div>` : ''; }, () => world.planet(id));
     add(() => `<b>${esc(state.snapshot.chip.replace('Apple ', 'Puce '))}</b><div class="s">${num(cpu())} %</div>`, () => world.home('systeme', -1.75));
-    add(() => `<span class="h">Mémoire</span><div class="s">${num(gib(memUsed()), 1)} / ${num(gib(state.snapshot.memory.total))} Go</div>`, () => world.home('memoire', -1.75));
-    add(() => `<span class="h">Stockage</span><div class="s">${disk(state.snapshot.disk.free)} libres</div>`, () => world.home('stockage', -1.3));
+    add(() => `<span class="h">Mémoire</span><div class="s">${num(gib(memUsed()), 1)} / ${num(gib(state.snapshot.memory.total))} Go</div>`, () => world.home('memoire', -2.15));
+    add(() => `<span class="h">Stockage</span><div class="s">${disk(state.snapshot.disk.free)} libres</div>`, () => world.home('stockage', -1.95));
     add(() => `<span class="h">Énergie</span><div class="s">${state.snapshot.battery ? state.snapshot.battery.percent + ' %' : 'secteur'}</div>`, () => world.home('energie', -1.5));
+    // Les plus gourmandes d'abord : en cas de manque de place, ce sont elles qui restent lisibles.
+    const weight = id => state.apps.find(a => a.id === id)?.memory || 0;
+    for (const id of world.planetIds().sort((a, b) => weight(b) - weight(a))) add(() => { const a = state.apps.find(a => a.id === id); return a ? `<b>${esc(short(a.name))}</b><div class="s">${mem(a.memory)}</div>` : ''; }, () => world.planet(id), id);
   } else if (view === 'app') {
-    for (let i = 0; i < 3; i++) add(() => { const p = app()?.processes[i]; return p ? `<b>${esc(short(p.name, 18))}</b><div class="s">${mem(p.memory)}</div>` : ''; }, () => world.moon(appId, i));
+    for (let i = 0; i < 3; i++) add(() => { const p = app()?.processes[i]; return p ? `<b>${esc(short(p.name, 18))}</b><div class="s">${mem(p.memory)}</div>` : ''; }, () => world.moon(appId, i), 'moon' + i);
   } else if (view === 'puce') {
     const P = state.snapshot.cpu.performance.length, E = state.snapshot.cpu.efficiency.length;
     add(`<b class="pill">${P} cœurs performance</b>`, () => world.chipPoint(-3.35, .1, -1.6));
@@ -249,7 +286,7 @@ stage.addEventListener('click', e => {
   else if (d.force) confirmQuit(d.force, true);
   else if (d.do === 'cancel') $('#confirm').remove();
   else if (d.do === 'confirm') { const c = $('#confirm'); send({type: 'quit', id: c.dataset.id, force: !!c.dataset.force}); c.remove(); }
-  else if (d.do === 'scan' || d.do === 'stopScan') send({type: d.do});
+  else if (d.do === 'scan' || d.do === 'stopScan' || d.do === 'quitApp') send({type: d.do});
   else if (d.do === 'clean') { clean = !clean; hiDisk = null; world.highlight({disk: null}); world.setClean(clean); updatePanel(); }
   else if (d.mem !== undefined) { hiMem = hiMem === +d.mem ? -1 : +d.mem; world.highlight({mem: hiMem}); updatePanel(); }
   else if (d.disk) { hiDisk = hiDisk === d.disk ? null : d.disk; world.highlight({disk: hiDisk}); updatePanel(); }
@@ -259,7 +296,7 @@ stage.addEventListener('click', e => {
 stage.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'search') { query = t.value; updateSheet(); }
-  else if (t.dataset.threshold) { const r = RULES.find(r => r[0] === t.dataset.threshold); $('#t-' + r[0]).textContent = 'Prévenir : ' + r[2](+t.value); }
+  else if (t.dataset.threshold) { progress(t); const r = RULES.find(r => r[0] === t.dataset.threshold); $('#t-' + r[0]).textContent = 'Prévenir : ' + r[2](+t.value); }
 });
 stage.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
@@ -278,12 +315,15 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- taille, thème, boucle ---------- */
+// L'app règle le zoom de la page et donne la densité de l'écran : le texte et la 3D restent nets.
+let zoom = 1, density = devicePixelRatio;
 function fit() {
-  const s = Math.min(innerWidth / 1280, innerHeight / 800) || 1;
-  const w = Math.round(innerWidth / s), h = Math.round(innerHeight / s);
-  Object.assign(stage.style, {width: w + 'px', height: h + 'px', transform: `scale(${s})`});
-  world.resize(w, h, Math.min(1.5, s * devicePixelRatio));
+  const w = innerWidth || 1280, h = innerHeight || 800;
+  // Rendu aux pixels réels de l'écran, avec un plafond pour les très grandes surfaces.
+  world.resize(w, h, Math.min(2, zoom * density, Math.sqrt(6e6 / (w * h))));
+  slide($('#dock'));
 }
+document.fonts.ready.then(() => slide($('#dock')));
 const theme = () => { stage.classList.toggle('dark', scheme.matches); world.setTheme(scheme.matches); };
 addEventListener('resize', fit); scheme.addEventListener('change', theme);
 
@@ -317,7 +357,8 @@ window.thrust = {
     updatePanel(); updateSheet();
     if (labelsChanged()) labels();
   },
-  visible(on) { visible = on; start(); },
+  visible(on) { visible = on; if (on) fit(); start(); },
+  scale(z, d) { zoom = z; density = d; fit(); },
   toast(text) { const t = $('#toast'); t.textContent = text; t.hidden = false; clearTimeout(t._timer); t._timer = setTimeout(() => t.hidden = true, 3000); },
   // Utilisé par les captures de développement.
   show(name) {

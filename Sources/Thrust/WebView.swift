@@ -46,6 +46,9 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         super.init()
         controller.add(Weak(self), name: "thrust")
         view.navigationDelegate = self
+        view.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(layout),
+                                               name: NSView.frameDidChangeNotification, object: view)
         view.setValue(false, forKey: "drawsBackground")
         view.load(URLRequest(url: URL(string: "thrust://app/index.html")!))
     }
@@ -68,11 +71,13 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         switch type {
         case "ready":
             ready = true
+            layout()
             push()
         case "quit":
             guard let id = body["id"] as? String, let group = model.apps.first(where: { $0.id == id }) else { return }
             call("window.thrust.toast(text)", ["text": AppControl.quit(group, force: body["force"] as? Bool ?? false)])
             model.refreshNow()
+        case "quitApp": NSApp.terminate(nil)
         case "scan": model.scanStorage(); push()
         case "stopScan": model.stopScan()
         case "reveal":
@@ -102,6 +107,18 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         view.callAsyncJavaScript(script, arguments: arguments, in: nil, in: .page) { result in
             if case .failure(let error) = result { NSLog("Thrust : %@", "\(error)") }
         }
+    }
+
+    /// L'interface grandit avec la fenêtre (jusqu'à 135 %) grâce au zoom de page,
+    /// qui redessine texte et 3D à la bonne résolution au lieu de les étirer.
+    @objc func layout() {
+        let size = view.bounds.size
+        guard size.width > 0, size.height > 0 else { return }
+        let zoom = min(max(min(size.width / 1280, size.height / 800), 0.75), 1.35)
+        view.pageZoom = zoom
+        guard ready else { return }
+        call("window.thrust.scale(zoom, density)",
+             ["zoom": Double(zoom), "density": Double(view.window?.backingScaleFactor ?? 2)])
     }
 
     func setVisible(_ visible: Bool) {

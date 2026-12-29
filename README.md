@@ -10,17 +10,63 @@ Votre Mac, en orbite. Une app de monitoring pour macOS, native et 100 % locale.
 
 ## Installer
 
-Il faut macOS 14 ou plus récent et Xcode.
+### Ce qu'il faut
+
+- un Mac sous macOS 14 ou plus récent (le verre « Liquid Glass » demande macOS 26) ;
+- **Xcode 26 ou plus récent**, gratuit sur l'App Store. Ouvrez-le une première fois pour qu'il termine son installation.
+
+### Étapes
+
+1. Ouvrez l'app **Terminal**.
+2. Récupérez le code (le dépôt étant privé, il faut être connecté à un compte GitHub qui y a accès, par exemple avec `gh auth login`) :
+
+   ```bash
+   git clone https://github.com/JustJ3527/Thrust.git
+   cd Thrust
+   ```
+
+3. Construisez et installez :
+
+   ```bash
+   ./scripts/build.sh --install
+   ```
+
+   La première construction prend une à deux minutes. L'app est copiée dans `/Applications`.
+
+4. Ouvrez **Thrust** depuis Applications ou avec Spotlight (`⌘ Espace`).
+
+Sans `--install`, l'app est seulement créée dans `dist/`.
+
+### Au premier lancement
+
+- macOS propose d'autoriser les **notifications** : elles servent aux alertes.
+- « Analyser le disque » peut demander l'accès à Documents, Bureau, Téléchargements ou Photos. Vous pouvez refuser, ces dossiers ne seront pas comptés.
+- Pour lancer Thrust avec le Mac : **Réglages → Ouvrir au démarrage**.
+
+### Mettre à jour
 
 ```bash
-./scripts/build.sh --install   # construit et copie dans /Applications
+git pull && ./scripts/build.sh --install
 ```
 
-Sans `--install`, l'app est créée dans `dist/`. Elle est signée localement : elle n'est pas faite pour être distribuée telle quelle.
+### Désinstaller
+
+Désactivez « Ouvrir au démarrage », quittez Thrust, puis supprimez `/Applications/Thrust.app`. Pour effacer aussi l'historique et les réglages :
+
+```bash
+rm -rf ~/Library/Application\ Support/Thrust
+defaults delete fr.thrust.app
+```
+
+### En cas de souci
+
+- **`xcode-select` ou `swift` introuvable** : lancez `sudo xcode-select -s /Applications/Xcode.app`.
+- **macOS refuse d'ouvrir une app copiée depuis un autre Mac** : la signature est locale. Construisez l'app sur le Mac qui l'utilise.
 
 ## Utiliser
 
-Ouvrir Thrust affiche la fenêtre ; l'app reste ensuite dans la barre des menus.
+Ouvrir Thrust affiche la fenêtre. La fermer (croix rouge ou `⌘W`) retire l'icône du Dock ; Thrust reste dans la barre des menus. `⌘Q` ou « Quitter Thrust » l'arrête complètement.
+
 Dans la fenêtre : cliquer une planète, glisser pour tourner, pincer pour zoomer, flèches pour changer de monde, Échap pour revenir.
 
 ## Vie privée

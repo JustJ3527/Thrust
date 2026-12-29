@@ -13,13 +13,13 @@ export const COLORS = ['#c4532d', '#d8a066', '#9b7a55', '#e8d3b4', '#b8432a', '#
 const HOME = {systeme: V(), puce: V(), memoire: V(-6.1, -.5, -4.5), stockage: V(6.1, .2, -4.5), energie: V(.4, 1.4, -11)};
 const VIEW = {
   systeme: {t: V(.1, .2, -2), pos: V(0, 11.6, 18.6), off: 175, y: 14},
-  puce: {t: V(0, 0, .3), pos: V(0, 9.9, 9.6), off: 165, y: -62},
-  memoire: {t: HOME.memoire, pos: V(0, 2.4, 13), off: 150, y: -52},
+  puce: {t: V(0, 0, .3), pos: V(0, 9.9, 9.6), off: 165, y: -36},
+  memoire: {t: HOME.memoire, pos: V(0, 2.4, 13.8), off: 150, y: -30},
   stockage: {t: HOME.stockage, pos: V(0, 6.2, 12), off: 185, y: -30},
   energie: {t: HOME.energie, pos: V(0, 1.8, 11), off: 170, y: -10},
 };
 
-export function createWorld(canvas, labelsEl, {onPick, calm}) {
+export function createWorld(canvas, labelsEl, {onPick, calm, blocked}) {
   const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true, powerPreference: 'low-power'});
   renderer.toneMapping = T.ACESFilmicToneMapping;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(35, 1.6, .1, 200);
@@ -311,7 +311,8 @@ export function createWorld(canvas, labelsEl, {onPick, calm}) {
     const ph = Math.acos(off.y / r), th = Math.atan2(off.x, off.z) + yaw + (calm ? 0 : Math.sin(time * .13) * .035);
     camera.position.setFromSphericalCoords(r, clamp(ph + pitch, .15, 1.55), th).add(cur.t); camera.lookAt(cur.t);
     camera.aspect = W / H;
-    camera.fov = 2 * Math.atan(Math.tan(35 * Math.PI / 360) * H / 800) * 180 / Math.PI;
+    // Sur un grand écran, la scène grandit un peu sans remplir toute la hauteur.
+    camera.fov = 2 * Math.atan(Math.tan(35 * Math.PI / 360) * (H > 800 ? Math.sqrt(H / 800) : H / 800)) * 180 / Math.PI;
     camera.setViewOffset(W, H, cur.off, cur.y, W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
@@ -320,16 +321,54 @@ export function createWorld(canvas, labelsEl, {onPick, calm}) {
     labels = list;
     labelsEl.replaceChildren(...list.map(l => { const e = document.createElement('div'); e.className = 'lab'; e.appendChild(document.createElement('div')); l.el = e; l.last = null; return e; }));
   }
+  // Chaque étiquette cherche une place libre près de son objet ; sinon elle s'efface.
   function placeLabels() {
-    labelsEl.style.opacity = calm ? 1 : clamp((time - arrived - 1.1) * 2.2);
+    const shown = calm ? 1 : clamp((time - arrived - 1.1) * 2.2);
+    labelsEl.style.opacity = shown;
     scene.updateMatrixWorld();
+    const focal = H / 2 / Math.tan(camera.fov * Math.PI / 360);
+    const disc = (id, object, radius) => {
+      const at = object.getWorldPosition(V()), far = at.distanceTo(camera.position), v = at.project(camera);
+      return {id, far, x: (v.x + 1) * W / 2, y: (1 - v.y) * H / 2, r: radius * focal / far};
+    };
+    const discs = [];
+    if (view === 'systeme' || view === 'app') {
+      discs.push(disc('sun', sun, 1.3 * sun.scale.x * world.systeme.scale.x));
+      for (const p of planets.values()) discs.push(disc(p.id, p.ball, p.ball.scale.x * world.systeme.scale.x));
+      // Les satellites de l'app ouverte comptent aussi.
+      const open = view === 'app' && planets.get(focusApp);
+      if (open) open.kids.forEach((k, i) => k.h.visible && discs.push(disc('moon' + i, k.ball, k.r * open.moons.scale.x)));
+    }
+    const taken = blocked();
+    const free = (box, own, pad) => box[0] > 8 && box[2] < W - 8 && box[1] > 36 && box[3] < H - 8
+      && !taken.some(o => box[0] < o[2] + pad && box[2] > o[0] - pad && box[1] < o[3] + pad && box[3] > o[1] - pad)
+      && !discs.some(d => Math.hypot(d.x - clamp(d.x, box[0], box[2]), d.y - clamp(d.y, box[1], box[3])) < d.r * (d.id === own ? .92 : .8) + pad);
     for (const l of labels) {
-      const p = l.pos();
-      if (!p) { l.el.style.visibility = 'hidden'; continue; }
-      const v = p.project(camera), x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2, html = l.html();
-      if (l.last !== html) l.el.firstChild.innerHTML = l.last = html;
-      l.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-      l.el.style.visibility = v.z < 1 && x > 20 && x < W - 390 && y > 44 && y < H - 108 && !(view === 'systeme' && x < 340 && y < 290) ? '' : 'hidden';
+      const p = l.pos(), html = p ? l.html() : '';
+      if (l.last !== html) { l.el.firstChild.innerHTML = l.last = html; l.w = 0; }
+      if (!p || !html) { l.el.style.visibility = 'hidden'; continue; }
+      if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+      const v = p.project(camera), x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2, {w, h} = l;
+      const own = discs.find(d => d.id === l.id), r = own ? own.r : 0;
+      // Une planète passée derrière la puce ne garde pas son nom par-dessus.
+      const sunDisc = discs[0], hidden = own && sunDisc && own.far > sunDisc.far && Math.hypot(own.x - sunDisc.x, own.y - sunDisc.y) < sunDisc.r;
+      // Autour d'une planète : dessous, dessus, à droite, à gauche. Ailleurs : autour du point d'ancrage.
+      const spots = own ? [[own.x - x, own.y + r + h / 2 + 1 - y], [own.x - x, own.y - r - h / 2 - 1 - y],
+        [own.x + r + w / 2 + 6 - x, own.y - y], [own.x - r - w / 2 - 6 - x, own.y - y], [own.x - x, own.y + r + h * 1.4 - y]]
+        : [[0, 0], [0, h * .8], [0, -h], [w * .7, 0], [-w * .7, 0], [0, h * 1.7], [0, -2 * h]];
+      const box = ([dx, dy]) => [x + dx - w / 2, y + dy - h / 2, x + dx + w / 2, y + dy + h / 2];
+      // On garde la place précédente tant qu'elle reste libre, pour éviter les sauts.
+      let pick = free(box(spots[0]), l.id, 4) ? 0 : l.spot !== undefined && spots[l.spot] && free(box(spots[l.spot]), l.id, -1) ? l.spot : spots.findIndex(s => free(box(s), l.id, 0));
+      const visible = !hidden && pick >= 0 && v.z < 1;
+      if (pick < 0) pick = 0;
+      l.spot = pick;
+      const [tx, ty] = spots[pick];
+      l.dx = l.dx === undefined || calm ? tx : l.dx + (tx - l.dx) * .3;
+      l.dy = l.dy === undefined || calm ? ty : l.dy + (ty - l.dy) * .3;
+      l.el.style.transform = `translate(${(x + l.dx).toFixed(1)}px,${(y + l.dy).toFixed(1)}px)`;
+      l.el.style.visibility = 'visible';
+      l.el.style.opacity = visible ? 1 : 0;
+      if (visible) taken.push(box(spots[pick]));
     }
   }
 
